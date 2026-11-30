@@ -363,6 +363,7 @@
     }
 
     LAST = res;
+    window.__breakoutPicks = list.map(function (x) { return { symbol: x.symbol, name: x.name, score: x.tech, entry_high: x.entry, target1: x.target1, target2: x.target2, stop_loss: x.stop, volume_ratio: x.volume_ratio, turnover_ratio: x.turnover }; });
     renderPicks(picksEl, 'score');
 
     var summary = root.querySelector('.rc-summary summary');

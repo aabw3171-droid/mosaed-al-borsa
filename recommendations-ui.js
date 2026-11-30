@@ -433,6 +433,7 @@
   }
 
   function downloadReport(data, sortKey) {
+    if (window.__breakoutPicks && window.__breakoutPicks.length) data = Object.assign({}, data, { recommendations: window.__breakoutPicks });
     const stamp = String(data.latest_session || new Date().toISOString().slice(0, 10)).slice(0, 10);
     try {
       const bytes = buildPdf(drawPages(data, sortKey));
