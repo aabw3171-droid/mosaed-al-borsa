@@ -41,13 +41,18 @@
     groups.forEach(([state,title])=>{
       const rows=selected.filter(r=>r.state===state);
       if(!rows.length)return;
+      const palette = state==='صاعد'
+        ? {main:'#167044',soft:'#eaf7ef',border:'#a8d9ba',name:'#126438'}
+        : state==='هابط'
+          ? {main:'#b42332',soft:'#fff0f0',border:'#efb5ba',name:'#a51d2b'}
+          : {main:'#9a6700',soft:'#fff8df',border:'#ead28a',name:'#805600'};
       const section=document.createElement('section');
-      section.style.cssText='margin:16px 0;padding:12px;border:1px solid #dce4eb;border-radius:12px;background:#fbfcfe';
-      const h=document.createElement('h3'); h.textContent=title+' — '+rows.length; h.style.cssText='margin:0 0 10px;font-size:16px'; section.append(h);
+      section.style.cssText='margin:16px 0;padding:12px;border:2px solid '+palette.border+';border-radius:12px;background:'+palette.soft;
+      const h=document.createElement('h3'); h.textContent=title+' — '+rows.length; h.style.cssText='margin:0 0 10px;font-size:17px;color:'+palette.main; section.append(h);
       rows.forEach(r=>{
         const item=document.createElement('div');
-        item.style.cssText='padding:12px;margin:9px 0;background:white;border:1px solid #e2e8ef;border-radius:10px;line-height:1.8';
-        const name=document.createElement('div'); name.style.cssText='font-weight:700;font-size:15px;color:#183b5b'; name.textContent=r.symbol+' — '+(r.name||''); item.append(name);
+        item.style.cssText='padding:12px;margin:9px 0;background:white;border:1px solid '+palette.border+';border-right:5px solid '+palette.main+';border-radius:10px;line-height:1.8';
+        const name=document.createElement('div'); name.style.cssText='font-weight:800;font-size:16px;color:'+palette.name+';background:'+palette.soft+';padding:7px 10px;border-radius:7px'; name.textContent=r.symbol+' — '+(r.name||''); item.append(name);
         const details=document.createElement('div');
         details.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;font-size:13px;color:#34495e;margin-top:6px';
         [['آخر إغلاق',fmt(r.last)],['متوسط 20',fmt(r.ma20)],['متوسط 50',fmt(r.ma50)],['زخم 20 جلسة',(r.momentum>=0?'+':'')+fmt(r.momentum)+'%'],['تاريخ السهم',r.date],['الدرجة الفنية',r.score+'/4']].forEach(([k,v])=>{
