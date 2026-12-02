@@ -1,5 +1,4 @@
-
-/* مساعد البورصة: محرك الترشيحات القوي v2 قواعد معلنة وقابلة للمراجعة: بوابات إلزامية + تقييم قوة من 100 + وقف وأهداف من ATR + اختبار تاريخي على بياناتك. لا يوجد ضمان ربح. هذه أداة مساعدة للقرار وليست توصية شراء أو بيع. */
+/* مساعد البورصة: محرك الترشيحات القوي v3 (فلتر السوق + القوة النسبية) قواعد معلنة وقابلة للمراجعة: بوابات إلزامية + تقييم قوة من 100 + وقف وأهداف من ATR + اختبار تاريخي على بياناتك. لا يوجد ضمان ربح. هذه أداة مساعدة للقرار وليست توصية شراء أو بيع. */
 (function () {
   "use strict";
   if (window.__breakoutLoaded) return;
@@ -28,6 +27,14 @@
     fastAtrMin: 0.06 /* أو تذبذب يومي (ATR) >= 6% */,
     btEntryDays: 3 /* الاختبار التاريخي: صلاحية الدخول 3 جلسات */,
     btHoldDays: 10 /* وأقصى مدة احتفاظ 10 جلسات */,
+    regimeOn: 1 /* فلتر حالة السوق */,
+    minBreadth50: 0.45 /* نسبة الأسهم فوق متوسط 50 لا تقل عن هذا */,
+    minBreadth20: 0.4,
+    useMktTrend: 1 /* مؤشر السوق المحسوب فوق متوسط 20 */,
+    rsOn: 1 /* القوة النسبية */,
+    minRs: 0.6 /* ترتيب عائد 60 جلسة بين الأسهم (0-1) */,
+    rs20Min: 0.5,
+    costPct: 0.004 /* تكلفة ذهاب وإياب */,
   };
 
   function esc(v) {
@@ -201,8 +208,77 @@
     };
   }
 
+  /* ===== سياق السوق: اتساع السوق + مؤشر محسوب + القوة النسبية ===== */
+  function buildCtx(sets) {
+    var byD = {};
+    sets.forEach(function (S) {
+      for (var i = 0; i < S.n; i++) {
+        var d = S.d[i];
+        var o =
+          byD[d] ||
+          (byD[d] = { n: 0, a20: 0, a50: 0, r: 0, rn: 0, r60: [], r20: [] });
+        if (S.s20[i] != null) {
+          o.n++;
+          if (S.c[i] > S.s20[i]) o.a20++;
+        }
+        if (S.s50[i] != null && S.c[i] > S.s50[i]) o.a50++;
+        if (S.s50[i] != null) o.n50 = (o.n50 || 0) + 1;
+        if (i > 0 && S.c[i - 1] > 0) {
+          var rr = S.c[i] / S.c[i - 1] - 1;
+          if (Math.abs(rr) < 0.25) {
+            o.r += rr;
+            o.rn++;
+          }
+        }
+        if (i >= 60) o.r60.push(S.c[i] / S.c[i - 60] - 1);
+        if (i >= 20) o.r20.push(S.c[i] / S.c[i - 20] - 1);
+      }
+    });
+    var ds = Object.keys(byD).sort(),
+      idx = [],
+      lvl = 100,
+      reg = {};
+    ds.forEach(function (d) {
+      var o = byD[d];
+      lvl *= 1 + (o.rn ? o.r / o.rn : 0);
+      idx.push(lvl);
+      o.r60.sort(function (a, b) {
+        return a - b;
+      });
+      o.r20.sort(function (a, b) {
+        return a - b;
+      });
+    });
+    var m20 = smaS(idx, 20),
+      m50 = smaS(idx, 50);
+    ds.forEach(function (d, q) {
+      var o = byD[d];
+      reg[d] = {
+        b20: o.n ? o.a20 / o.n : 0.5,
+        b50: o.n50 ? o.a50 / o.n50 : 0.5,
+        up20: m20[q] != null ? idx[q] > m20[q] : true,
+        up50: m50[q] != null ? idx[q] > m50[q] : true,
+        r60: o.r60,
+        r20: o.r20,
+        n: o.n,
+      };
+    });
+    return reg;
+  }
+  function rankIn(arr, v) {
+    if (!arr || !arr.length) return 0.5;
+    var lo = 0,
+      hi = arr.length;
+    while (lo < hi) {
+      var m = (lo + hi) >> 1;
+      if (arr[m] < v) lo = m + 1;
+      else hi = m;
+    }
+    return lo / arr.length;
+  }
+
   /* ===== التقييم عند الجلسة i: بوابات + قوة + خطة ===== */
-  function evaluate(S, i) {
+  function evaluate(S, i, ctx) {
     var R = { ok: false, fails: [], reasons: [], parts: {} };
     if (
       i < CFG.minSessions - 1 ||
@@ -235,6 +311,25 @@
     var slope20 = S.s20[i - 5] != null ? s20 / S.s20[i - 5] - 1 : 0;
     var trendOk = c > s50 && s20 >= s50 && slope50 > 0;
     if (!trendOk) R.fails.push("الاتجاه غير صاعد");
+
+    /* بوابة السوق والقوة النسبية */
+    var rg = ctx && ctx[S.d[i]];
+    if (rg && CFG.regimeOn) {
+      R.regime = rg;
+      if (
+        rg.b50 < CFG.minBreadth50 ||
+        rg.b20 < CFG.minBreadth20 ||
+        (CFG.useMktTrend && !rg.up20)
+      )
+        R.fails.push("السوق العام ضعيف");
+    }
+    if (rg && CFG.rsOn && i >= 60) {
+      var rs60 = rankIn(rg.r60, c / S.c[i - 60] - 1);
+      var rs20 = rankIn(rg.r20, c / S.c[i - 20] - 1);
+      R.rs = rs60;
+      if (rs60 < CFG.minRs || rs20 < CFG.rs20Min)
+        R.fails.push("قوة نسبية ضعيفة");
+    }
 
     /* بوابة 3: عدم المطاردة */
     if (rsi > CFG.maxRsi || c > s20 + CFG.maxExtendAtr * atr)
@@ -410,7 +505,7 @@
   }
 
   /* ===== اختبار تاريخي: نفس القواعد على كل الجلسات السابقة ===== */
-  function backtest(sets) {
+  function backtest(sets, ctx) {
     var T = {
       signals: 0,
       filled: 0,
@@ -424,7 +519,7 @@
     sets.forEach(function (S) {
       var i = CFG.minSessions - 1;
       while (i < S.n - 2) {
-        var e = evaluate(S, i);
+        var e = evaluate(S, i, ctx);
         if (!e.ok) {
           i++;
           continue;
@@ -556,28 +651,45 @@
       notExtended: 0,
       setup: 0,
       liquid: 0,
+      weakMarket: 0,
+      weakRs: 0,
       ok: 0,
     };
     var normal = [],
       fast = [],
       sets = [];
 
+    var all = [];
     syms.forEach(function (sym) {
       var a = bySym[sym];
       if (a.length < CFG.minSessions) return;
       diag.enoughSessions++;
       var S = prep(a);
+      S.sym = sym;
       sets.push(S);
+      all.push(S);
+    });
+    var ctx = null;
+    try {
+      ctx = buildCtx(sets);
+    } catch (e0) {
+      ctx = null;
+    }
+    var rgNow = ctx && ctx[latest] ? ctx[latest] : null;
+    all.forEach(function (S) {
+      var sym = S.sym;
       if (S.d[S.n - 1] !== latest) return;
       diag.onLatest++;
       funnel.analyzed++;
       var i = S.n - 1,
-        e = evaluate(S, i);
+        e = evaluate(S, i, ctx);
       var f = e.fails.join("|");
       if (f.indexOf("الاتجاه") < 0) funnel.trend++;
       if (f.indexOf("مرتفع جدًا") < 0 && f.indexOf("الاتجاه") < 0)
         funnel.notExtended++;
       if (e.setup) funnel.setup++;
+      if (f.indexOf("السوق العام") >= 0) funnel.weakMarket++;
+      if (f.indexOf("قوة نسبية") >= 0) funnel.weakRs++;
       if (e.setup && f.indexOf("سيولة") < 0) funnel.liquid++;
       if (!e.ok) return;
       funnel.ok++;
@@ -608,6 +720,7 @@
         udr: st.udr,
         is_fast: st.close < CFG.fastPriceMax || st.atrPct >= CFG.fastAtrMin,
         sessions: S.n,
+        rs: e.rs,
       };
       (item.is_fast ? fast : normal).push(item);
     });
@@ -618,7 +731,7 @@
     fast.sort(byScore);
     var bt = null;
     try {
-      bt = backtest(sets);
+      bt = backtest(sets, ctx);
     } catch (err) {
       bt = null;
     }
@@ -626,6 +739,7 @@
       latest: latest,
       diag: diag,
       funnel: funnel,
+      regime: rgNow,
       normal: normal.slice(0, CFG.maxNormal),
       fast: fast.slice(0, CFG.maxFast),
       backtest: bt,
@@ -633,6 +747,7 @@
   }
 
   window.__breakoutCompute = compute;
+  window.__buildCtx = buildCtx;
   window.__strongEval = function (rows) {
     /* لصفحة تحليل السهم: rows مرتبة تصاعديًا وفيها close/high/low/volume */
     var S = prep(
@@ -787,7 +902,7 @@
         .slice(0, 10);
       var r2 = await db
         .from("prices")
-        .select("symbol,trade_date,close,high,volume")
+        .select("symbol,trade_date,close,high,low,volume")
         .gte("trade_date", since)
         .order("trade_date", { ascending: false })
         .limit(1000);
@@ -857,6 +972,22 @@
       "% و+" +
       Math.round(CFG.t2CapPct * 100) +
       "%.<br>" +
+      "5) فلتر السوق: لا ترشيحات لو أقل من " +
+      Math.round(CFG.minBreadth50 * 100) +
+      "% من الأسهم فوق متوسط 50 أو أقل من " +
+      Math.round(CFG.minBreadth20 * 100) +
+      "% فوق متوسط 20 أو مؤشر السوق المحسوب تحت متوسط 20. وقوة نسبية: عائد 60 جلسة ضمن أقوى " +
+      Math.round((1 - CFG.minRs) * 100) +
+      "% من الأسهم وعائد 20 جلسة فوق الوسيط.<br>" +
+      (res.regime
+        ? "حالة السوق الآن: أسهم فوق متوسط 50 = " +
+          Math.round(res.regime.b50 * 100) +
+          "% · فوق متوسط 20 = " +
+          Math.round(res.regime.b20 * 100) +
+          "% · المؤشر المحسوب " +
+          (res.regime.up20 ? "فوق" : "تحت") +
+          " متوسط 20.<br>"
+        : "") +
       "الفحص: " +
       esc(f.analyzed) +
       " سهم · اتجاه صاعد " +
@@ -867,6 +998,10 @@
       esc(f.setup) +
       " · سيولة كافية " +
       esc(f.liquid) +
+      " · رفضها فلتر السوق " +
+      esc(f.weakMarket) +
+      " · رفضتها القوة النسبية " +
+      esc(f.weakRs) +
       " · اجتاز كل الشروط " +
       esc(f.ok) +
       ".";
@@ -958,7 +1093,16 @@
           (res.latest || "غير متاح") +
           " · مفيش أسهم اجتازت كل الشروط النهاردة. الأفضل الانتظار بدل الدخول بقوة.";
       picksEl.innerHTML =
-        '<div class="rc-empty">لا توجد فرصة تجتاز شروط القوة والمخاطرة في آخر جلسة. عدم الدخول قرار سليم.</div>';
+        '<div class="rc-empty">لا توجد فرصة تجتاز شروط القوة والمخاطرة في آخر جلسة.' +
+        (res.regime &&
+        (res.regime.b50 < CFG.minBreadth50 ||
+          res.regime.b20 < CFG.minBreadth20 ||
+          !res.regime.up20)
+          ? " السوق العام ضعيف الآن (أقل من " +
+            Math.round(CFG.minBreadth50 * 100) +
+            "% من الأسهم فوق متوسط 50) فالمحرك لا يرشح شراء. الانتظار قرار سليم."
+          : " عدم الدخول قرار سليم.") +
+        "</div>";
       return;
     }
     LAST = res;
