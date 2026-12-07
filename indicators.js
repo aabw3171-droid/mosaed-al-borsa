@@ -214,12 +214,26 @@ window.showIndexComponents = function(symbol) {
 
 /* فتح صفحة المؤشرات */
 window.showIndicators = async function () {
-  panel('indicatorsPanel');
+  try {
+    // استخدم دالة التنقل العامة صراحةً، مع بديل آمن إذا لم تُحمّل ui.js.
+    if (typeof window.panel === 'function') {
+      window.panel('indicatorsPanel');
+    } else {
+      const approved = document.getElementById('approvedView');
+      const target = document.getElementById('indicatorsPanel');
+      if (approved && target) {
+        Array.from(approved.children).forEach(el => {
+          el.classList.toggle('hidden', el.id !== 'indicatorsPanel');
+        });
+      } else {
+        throw new Error('شاشة المؤشرات غير موجودة في الصفحة');
+      }
+    }
 
-  const box = document.getElementById('indicatorsBox');
-  if (!box) return;
+    const box = document.getElementById('indicatorsBox');
+    if (!box) throw new Error('حاوية المؤشرات غير موجودة'); 
 
-  box.innerHTML = '';
+    box.innerHTML = '';
 
   const title = document.createElement('h3');
   title.textContent = 'اختر المؤشر المطلوب';
@@ -244,6 +258,17 @@ window.showIndicators = async function () {
   details.id = 'indexDetails';
   details.style.marginTop = '18px';
   box.append(details);
+  } catch (error) {
+    console.error('Open indicators error:', error);
+    const box = document.getElementById('indicatorsBox');
+    if (box) {
+      box.innerHTML = '';
+      const message = document.createElement('p');
+      message.style.cssText = 'padding:12px;background:#fff2f0;border-radius:8px;line-height:1.8';
+      message.textContent = 'تعذر فتح المؤشرات: ' + (error.message || 'خطأ غير معروف');
+      box.append(message);
+    }
+  }
 };
 
 /* تحليل مؤشر */
