@@ -669,7 +669,19 @@ if (result.error) { box.textContent = 'تعذر تحميل البيانات: ' +
 const valid = (result.data || []).slice().reverse()    
   .map(x => ({...x, close: Number(x.close)}))    
   .filter(x => num(x.close) && x.close > 0 && x.trade_date);    
-if (!valid.length) { box.textContent = 'لا توجد أسعار إغلاق صالحة لهذا المؤشر.'; return; }    
+if (!valid.length) {
+  box.innerHTML = '';
+  const h = document.createElement('h3'); h.textContent = index.title; box.append(h);
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'sec';
+  b.textContent = '📋 مكونات المؤشر بأسهمه';
+  b.onclick = () => window.showIndexComponents(symbol);
+  box.append(b);
+  const p = document.createElement('p');
+  p.textContent = 'لا توجد أسعار إغلاق مسجلة لهذا المؤشر حتى الآن. يمكنك عرض المكونات المتاحة أدناه.';
+  box.append(p);
+  return;
+}    
 
 const closes = valid.map(x => x.close), dates = valid.map(x => x.trade_date);    
 const a = window.analyzeSeries(dates, closes);    
