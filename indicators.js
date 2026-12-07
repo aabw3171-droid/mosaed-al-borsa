@@ -111,6 +111,93 @@ window.EGX_INDICES = [
   { symbol: 'TAMAYUZ', name: 'TAMAYUZ', title: 'مؤشر تميز (بديل مؤشر النيل)', componentsUrl: 'https://beta.egx.com.eg/ar/market/indices/constituents?index=Tamayuz_All_Share_EWI' }
 ];
 
+
+/* مكونات موثقة من مراجعة سبتمبر 2026 وقائمة النيل اعتبارًا من 1 ديسمبر 2026.
+   قوائم المراجعة أدناه تعرض الإضافات فقط وليست ادعاءً بأنها كامل مكونات المؤشر. */
+window.EGX_INDEX_COMPONENTS = {
+  EGX35LV: {
+    heading: 'الأسهم المضافة في مراجعة سبتمبر 2026 (13 سهمًا)',
+    complete: false,
+    items: [
+      ['CSAG','القناة للتوكيلات الملاحية'],['BTFH','بلتون القابضة'],
+      ['GDWA','جدوى للتنمية الصناعية'],['COSG','القاهرة للزيوت والصابون'],
+      ['IEEC','المشروعات الصناعية والهندسية'],['DSCW','دايس للملابس الجاهزة'],
+      ['ATQA','مصر الوطنية للصلب - عتاقة'],['ZMID','زهراء المعادي للاستثمار والتعمير'],
+      ['MTIE','إم إم جروب للصناعة والتجارة العالمية'],['ELEC','الكابلات الكهربائية المصرية'],
+      ['SWDY','السويدي إليكتريك'],['KABO','النصر للملابس والمنسوجات - كابو'],
+      ['ELKA','القاهرة للإسكان والتعمير']
+    ]
+  },
+  NILE_LIST: {
+    heading: 'قائمة النيل اعتبارًا من 1 ديسمبر 2026 (8 شركات)',
+    complete: true,
+    items: [
+      [null,'بي آي جي للتجارة والاستثمار'],
+      ['UPMS','الاتحاد الصيدلي للخدمات الطبية والاستثمار'],
+      [null,'ركاز القابضة للاستثمارات المالية'],
+      ['FNAR','الفنار للمقاولات العمومية والإنشاءات والتجارة والاستيراد'],
+      ['VERT','فرتيكا للصناعة والتجارة'],
+      ['UTOP','يوتوبيا للاستثمار العقاري والسياحي'],
+      [null,'هيبكو للاستثمارات التجارية والتنمية العقارية'],
+      [null,'إنترناشيونال بيزنيس كوربوريشن للتجارة والتوكيلات التجارية']
+    ]
+  }
+};
+
+window.showIndexComponents = function(symbol) {
+  const box = document.getElementById('indexDetails');
+  if (!box) return;
+  const data = window.EGX_INDEX_COMPONENTS[symbol];
+  if (!data) {
+    const index = window.EGX_INDICES.find(x => x.symbol === symbol);
+    const url = index && index.componentsUrl;
+    const msg = document.createElement('p');
+    msg.textContent = 'القائمة التفصيلية لمكونات هذا المؤشر غير مدمجة حاليًا. يمكنك فتح مصدر المكونات الخارجي.';
+    box.prepend(msg);
+    if (url) window.open(url, '_blank', 'noopener');
+    return;
+  }
+  let section = document.getElementById('indexComponents');
+  if (section) section.remove();
+  section = document.createElement('section');
+  section.id = 'indexComponents';
+  section.style.cssText = 'margin:12px 0;padding:12px;border:1px solid #d7dee8;border-radius:10px';
+  const title = document.createElement('h4');
+  title.textContent = 'مكونات ' + (window.EGX_INDICES.find(x => x.symbol === symbol)?.title || symbol);
+  section.append(title);
+  const note = document.createElement('p');
+  note.style.cssText = 'font-size:12px;line-height:1.8;color:#667085';
+  note.textContent = data.heading + (data.complete ? ' — قائمة الشركات المنشورة.' : ' — هذه الإضافات فقط وليست القائمة الكاملة للمؤشر.');
+  section.append(note);
+  const table = document.createElement('div');
+  table.style.cssText = 'display:grid;gap:6px';
+  data.items.forEach(([code,name],i) => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px;border-radius:7px;background:rgba(120,140,160,.10)';
+    const label = document.createElement('span');
+    label.textContent = (i+1)+'. '+name+(code ? ' ('+code+')' : '');
+    row.append(label);
+    if (code) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'sec'; btn.textContent = 'تحليل السهم';
+      btn.style.cssText = 'white-space:nowrap;padding:7px 10px';
+      btn.onclick = () => {
+        if (typeof window.showStock === 'function') window.showStock(code,name);
+        else if (typeof showStock === 'function') showStock(code,name);
+        else alert('صفحة تحليل السهم غير متاحة حاليًا.');
+      };
+      row.append(btn);
+    } else {
+      const unavailable = document.createElement('small');
+      unavailable.textContent = 'رمز السهم غير مطابق في قاعدة البيانات';
+      row.append(unavailable);
+    }
+    table.append(row);
+  });
+  section.append(table);
+  box.prepend(section);
+};
+
 /* فتح صفحة المؤشرات */
 window.showIndicators = async function () {
   panel('indicatorsPanel');
@@ -308,13 +395,7 @@ window.showIndexDetails = async function (symbol) {
   componentsButton.type = 'button';
   componentsButton.className = 'sec';
   componentsButton.textContent = '📋 مكونات المؤشر بأسهمه';
-  componentsButton.onclick = () => {
-    if (index.componentsUrl) {
-      window.open(index.componentsUrl, '_blank', 'noopener');
-    } else {
-      alert('قائمة المكونات غير متاحة لهذا المؤشر حاليًا.');
-    }
-  };
+  componentsButton.onclick = () => window.showIndexComponents(symbol);
   componentBar.append(componentsButton);
   box.append(componentBar);
   if (index.segmentList) {\n    const segmentNote = document.createElement('p');\n    segmentNote.style.cssText = 'padding:10px;background:#fff4df;border-radius:8px;line-height:1.8';\n    segmentNote.textContent = 'تنبيه: قائمة النيل تصنيف لأسهم سوق الشركات الصغيرة والمتوسطة وليست مؤشرًا سعريًا؛ لذلك لا تظهر لها قيمة إغلاق أو تحليل فني للمؤشر.';\n    box.append(segmentNote);\n  }\n\n  const info = document.createElement('div');
