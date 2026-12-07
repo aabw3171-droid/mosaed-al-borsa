@@ -105,7 +105,9 @@ window.EGX_INDICES = [
   { symbol: 'EGX30', name: 'EGX30', title: 'مؤشر EGX30' },
   { symbol: 'SHARIAH33', name: 'SHARIAH33', title: 'مؤشر الشريعة 33' },
   { symbol: 'EGX70EWI', name: 'EGX70EWI', title: 'مؤشر EGX70 EWI' },
-  { symbol: 'EGX100EWI', name: 'EGX100EWI', title: 'مؤشر EGX100 EWI' }
+  { symbol: 'EGX100EWI', name: 'EGX100EWI', title: 'مؤشر EGX100 EWI', componentsUrl: 'https://www.arabfinance.com/en/indices' },
+  { symbol: 'EGX35LV', name: 'EGX35LV', title: 'مؤشر EGX35-LV', componentsUrl: 'https://sa.investing.com/indices/egx35-lv-index-components' },
+  { symbol: 'NILE', name: 'NILE', title: 'مؤشر النيل', componentsUrl: 'https://www.directfn.com.eg/Default.aspx/ar/ar/Reports.aspx' }
 ];
 
 /* فتح صفحة المؤشرات */
@@ -297,6 +299,23 @@ window.showIndexDetails = async function (symbol) {
   const h = document.createElement('h3');
   h.textContent = index.title;
   box.append(h);
+
+  // زر مكونات المؤشر: يفتح صفحة المكونات لدى مصدر بيانات خارجي معروف.
+  const componentBar = document.createElement('div');
+  componentBar.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 16px';
+  const componentsButton = document.createElement('button');
+  componentsButton.type = 'button';
+  componentsButton.className = 'sec';
+  componentsButton.textContent = '📋 مكونات المؤشر بأسهمه';
+  componentsButton.onclick = () => {
+    if (index.componentsUrl) {
+      window.open(index.componentsUrl, '_blank', 'noopener');
+    } else {
+      alert('قائمة المكونات غير متاحة لهذا المؤشر حاليًا.');
+    }
+  };
+  componentBar.append(componentsButton);
+  box.append(componentBar);
 
   const info = document.createElement('div');
   info.className = 'kv';
