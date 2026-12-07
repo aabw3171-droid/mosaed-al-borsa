@@ -102,12 +102,12 @@ window.chartSVG = (dates, close, s20, s50) => {
 
 /* قائمة المؤشرات */
 window.EGX_INDICES = [
-  { symbol: 'EGX30', name: 'EGX30', title: 'مؤشر EGX30' },
-  { symbol: 'SHARIAH33', name: 'SHARIAH33', title: 'مؤشر الشريعة 33' },
-  { symbol: 'EGX70EWI', name: 'EGX70EWI', title: 'مؤشر EGX70 EWI' },
+  { symbol: 'EGX30', name: 'EGX30', title: 'مؤشر EGX30', componentsUrl: 'https://beta.egx.com.eg/ar/market/indices/constituents?index=CASE30' },
+  { symbol: 'SHARIAH33', name: 'SHARIAH33', title: 'مؤشر الشريعة 33', componentsUrl: 'https://beta.egx.com.eg/ar/market/indices/constituents?index=EGX_SHARIAH' },
+  { symbol: 'EGX70EWI', name: 'EGX70EWI', title: 'مؤشر EGX70 EWI', componentsUrl: 'https://beta.egx.com.eg/ar/market/indices/constituents?index=EGX70_EWI' },
   { symbol: 'EGX100EWI', name: 'EGX100EWI', title: 'مؤشر EGX100 EWI', componentsUrl: 'https://beta.egx.com.eg/ar/market/indices/constituents?index=EGX100_EWI' },
   { symbol: 'EGX35LV', name: 'EGX35LV', title: 'مؤشر EGX35-LV', componentsUrl: 'https://beta.egx.com.eg/ar/market/indices/constituents?index=EGX35_LV' },
-  { symbol: 'NILE_LIST', name: 'NILE_LIST', title: 'قائمة النيل (شركات سوق SMEs)', componentsUrl: 'https://beta.egx.com.eg/ar/market/segments' , segmentList: true },
+  { symbol: 'NILE_LIST', name: 'NILE_LIST', title: 'قائمة النيل (شركات سوق SMEs)', componentsUrl: 'https://beta.egx.com.eg/ar/market/segments', segmentList: true },
   { symbol: 'TAMAYUZ', name: 'TAMAYUZ', title: 'مؤشر تميز All-Share EWI', componentsUrl: 'https://beta.egx.com.eg/ar/market/indices/constituents?index=Tamayuz_All_Share_EWI' }
 ];
 
@@ -234,7 +234,7 @@ window.showIndexComponents = function(symbol) {
   } else if (!index.segmentList) {
     const note = document.createElement('p');
     note.style.cssText = 'font-size:13px;line-height:1.8';
-    note.textContent = 'لم تُدمج القائمة الكاملة داخل التطبيق بعد. استخدم رابط البورصة الرسمي أدناه لعرض جميع المكونات الحالية.';
+    note.textContent = 'قائمة مكونات هذا المؤشر غير مدمجة محليًا بعد. يمكنك فتح قائمة المكونات الحالية من الموقع الرسمي للبورصة المصرية من الرابط أدناه.';
     section.append(note);
   }
   if (index.componentsUrl) {
