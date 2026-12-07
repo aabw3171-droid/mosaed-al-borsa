@@ -107,7 +107,7 @@ window.EGX_INDICES = [
   { symbol: 'EGX70EWI', name: 'EGX70EWI', title: 'مؤشر EGX70 EWI' },
   { symbol: 'EGX100EWI', name: 'EGX100EWI', title: 'مؤشر EGX100 EWI', componentsUrl: 'https://www.arabfinance.com/en/indices' },
   { symbol: 'EGX35LV', name: 'EGX35LV', title: 'مؤشر EGX35-LV', componentsUrl: 'https://beta.egx.com.eg/ar/market/indices/constituents?index=EGX35_LV' },
-  { symbol: 'NILE', name: 'NILE', title: 'مؤشر النيل (تاريخي - أُلغي)', componentsUrl: 'https://beta.egx.com.eg/ar/market/indices/constituents?index=Tamayuz_All_Share_EWI', historical: true },
+  { symbol: 'NILE_LIST', name: 'NILE_LIST', title: 'قائمة النيل (شركات سوق SMEs)', componentsUrl: 'https://beta.egx.com.eg/ar/market/segments' , segmentList: true },
   { symbol: 'TAMAYUZ', name: 'TAMAYUZ', title: 'مؤشر تميز (بديل مؤشر النيل)', componentsUrl: 'https://beta.egx.com.eg/ar/market/indices/constituents?index=Tamayuz_All_Share_EWI' }
 ];
 
@@ -317,7 +317,7 @@ window.showIndexDetails = async function (symbol) {
   };
   componentBar.append(componentsButton);
   box.append(componentBar);
-  if (index.historical) {\n    const historicalNote = document.createElement('p');\n    historicalNote.style.cssText = 'padding:10px;background:#fff4df;border-radius:8px;line-height:1.8';\n    historicalNote.textContent = 'تنبيه: مؤشر النيل لم يعد مؤشرًا جاريًا؛ تم استبداله بمؤشر تميز منذ 2021. نعرضه كمرجع تاريخي فقط، ومكوناته الحالية غير متاحة.';\n    box.append(historicalNote);\n  }\n\n  const info = document.createElement('div');
+  if (index.segmentList) {\n    const segmentNote = document.createElement('p');\n    segmentNote.style.cssText = 'padding:10px;background:#fff4df;border-radius:8px;line-height:1.8';\n    segmentNote.textContent = 'تنبيه: قائمة النيل تصنيف لأسهم سوق الشركات الصغيرة والمتوسطة وليست مؤشرًا سعريًا؛ لذلك لا تظهر لها قيمة إغلاق أو تحليل فني للمؤشر.';\n    box.append(segmentNote);\n  }\n\n  const info = document.createElement('div');
   info.className = 'kv';
 
   const items = [
