@@ -165,6 +165,58 @@ window.EGX_INDEX_COMPONENTS = {
       ['ELKA','القاهرة للإسكان والتعمير']
     ]
   },
+  SHARIAH33: {
+    heading: 'مكونات EGX33 الشريعة المنشورة بعد مراجعة سبتمبر 2026 (34 ورقة مالية)',
+    complete: true,
+    items: [
+      ['FAIT','بنك فيصل الإسلامي المصري - بالجنيه المصري'],
+      ['FAITA','بنك فيصل الإسلامي المصري - بالدولار الأمريكي'],
+      ['SAUD','بنك البركة مصر'],
+      ['ADIB','مصرف أبوظبي الإسلامي - مصر'],
+      ['ETEL','المصرية للاتصالات'],
+      ['EFIH','إي فاينانس للاستثمارات المالية والرقمية'],
+      ['RACC','راية لخدمات مراكز الاتصالات'],
+      ['ORAS','أوراسكوم كونستراكشون'],
+      ['ORHD','أوراسكوم للتنمية مصر'],
+      ['TMGH','مجموعة طلعت مصطفى القابضة'],
+      ['MASR','مدينة مصر للإسكان والتعمير'],
+      ['PHDC','بالم هيلز للتعمير'],
+      ['OCDI','السادس من أكتوبر للتنمية والاستثمار - سوديك'],
+      ['ETRS','المصرية لخدمات النقل والتجارة - إيجيترانس'],
+      ['ACGC','العربية لحليج الأقطان'],
+      ['ORWE','النساجون الشرقيون للسجاد'],
+      ['IFAP','الدولية للمحاصيل الزراعية'],
+      ['ICFC','الدولية للأسمدة والكيماويات'],
+      ['SKPC','سيدي كرير للبتروكيماويات - سيدبك'],
+      ['ATQA','مصر الوطنية للصلب - عتاقة'],
+      ['EGAL','مصر للألومنيوم'],
+      ['ARCC','العربية للأسمنت'],
+      ['LCSW','ليسيكو مصر'],
+      ['MCQE','مصر للأسمنت - قنا'],
+      ['AMOC','الإسكندرية للزيوت المعدنية'],
+      ['MPCO','المنصورة للدواجن'],
+      ['EFID','إيديتا للصناعات الغذائية'],
+      ['JUFO','جهينة للصناعات الغذائية'],
+      ['RMDA','العاشر من رمضان للصناعات الدوائية - راميدا'],
+      ['ISPH','ابن سينا فارما'],
+      ['CLHO','مستشفى كليوباترا'],
+      ['GOUR','جورميه إيجيبت دوت كوم للأغذية'],
+      ['EGAS','غاز مصر'],
+      ['MTIE','إم إم جروب للصناعة والتجارة العالمية']
+    ]
+  },
+  TAMAYUZ: {
+    heading: 'المكونات المعلنة اعتبارًا من 1 ديسمبر 2026 (6 شركات)',
+    complete: true,
+    items: [
+      ['ARAB','أراب للتنمية والاستثمار العقاري'],
+      [null,'المجموعة المتكاملة للأعمال الهندسية'],
+      ['UPMS','الاتحاد الصيدلي للخدمات الطبية والاستثمار'],
+      ['IBCT','إنترناشيونال بيزنس كوربوريشن للتجارة والتوكيلات التجارية'],
+      ['FNAR','الفنار للمقاولات العمومية والإنشاءات والتجارة والاستيراد'],
+      [null,'ركاز القابضة للاستثمارات المالية']
+    ]
+  },
   NILE_LIST: {
     heading: 'قائمة النيل اعتبارًا من 1 ديسمبر 2026 (8 شركات)',
     complete: true,
@@ -238,12 +290,25 @@ window.showIndexComponents = function(symbol) {
     section.append(note);
   }
   if (index.componentsUrl) {
+    const officialTitle = document.createElement('p');
+    officialTitle.style.cssText = 'margin:14px 0 6px;font-weight:700';
+    officialTitle.textContent = 'القائمة الرسمية الكاملة من البورصة المصرية';
+    section.append(officialTitle);
+    const frameWrap = document.createElement('div');
+    frameWrap.style.cssText = 'width:100%;height:520px;overflow:auto;border:1px solid #d7dee8;border-radius:8px;background:#fff';
+    const frame = document.createElement('iframe');
+    frame.src = index.componentsUrl;
+    frame.title = 'مكونات ' + index.title + ' من البورصة المصرية';
+    frame.loading = 'lazy';
+    frame.style.cssText = 'width:100%;height:100%;border:0';
+    frameWrap.append(frame);
+    section.append(frameWrap);
     const source = document.createElement('a');
     source.href = index.componentsUrl;
     source.target = '_blank';
     source.rel = 'noopener noreferrer';
-    source.textContent = 'فتح القائمة الرسمية الكاملة من البورصة المصرية';
-    source.style.cssText = 'display:inline-block;margin-top:12px;padding:10px;border-radius:8px;background:#e8eef6;color:#17406b;text-decoration:none';
+    source.textContent = 'فتح القائمة الرسمية في صفحة مستقلة';
+    source.style.cssText = 'display:inline-block;margin-top:10px;padding:10px;border-radius:8px;background:#e8eef6;color:#17406b;text-decoration:none';
     section.append(source);
   }
   box.prepend(section);
