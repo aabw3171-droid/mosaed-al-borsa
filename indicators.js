@@ -420,7 +420,7 @@ window.showIndexDetails = async function (symbol) {
   componentsButton.onclick = () => window.showIndexComponents(symbol);
   componentBar.append(componentsButton);
   box.append(componentBar);
-  if (index.segmentList) {\n    const segmentNote = document.createElement('p');\n    segmentNote.style.cssText = 'padding:10px;background:#fff4df;border-radius:8px;line-height:1.8';\n    segmentNote.textContent = 'تنبيه: قائمة النيل تصنيف لأسهم سوق الشركات الصغيرة والمتوسطة وليست مؤشرًا سعريًا؛ لذلك لا تظهر لها قيمة إغلاق أو تحليل فني للمؤشر.';\n    box.append(segmentNote);\n  }\n\n  const info = document.createElement('div');
+  const info = document.createElement('div');
   info.className = 'kv';
 
   const items = [
