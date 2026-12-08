@@ -453,6 +453,11 @@
     const picks = Array.isArray(data.recommendations) ? data.recommendations : [];
     const watch = Array.isArray(data.watchlist) ? data.watchlist : [];
     const quality = data.data_quality || {};
+    // العدد المعروض يجب أن يطابق الأسهم الموجودة فعليًا في قائمة الترشيحات.
+    const actualRecommendedCount = picks.length;
+    const reportedRecommendedCount = Number(data.recommended_count);
+    const recommendedCountMismatch = Number.isFinite(reportedRecommendedCount) &&
+      reportedRecommendedCount !== actualRecommendedCount;
     const excluded = Array.isArray(data.data_quality_details) ? data.data_quality_details : [];
 
     let html = '<style>' +
@@ -488,7 +493,8 @@
       '</style>';
 
     html += '<details class="rc-summary"><summary>ملخص الجلسة: آخر جلسة ' + esc(data.latest_session || 'غير متاح') +
-      ' · المرشحة ' + esc(data.recommended_count ?? picks.length) + ' من ' + esc(data.analyzed ?? 'غير متاح') + '</summary><div class="rc-muted">' +
+      ' · المرشحة ' + esc(actualRecommendedCount) + ' من ' + esc(data.analyzed ?? 'غير متاح') + '</summary><div class="rc-muted">' +
+      (recommendedCountMismatch ? '<p style="color:#a33;font-weight:bold">تنبيه جودة التقرير: الخادم أرسل عددًا مختلفًا (' + esc(reportedRecommendedCount) + ') عن عدد الأسهم الموجودة فعليًا في القائمة (' + esc(actualRecommendedCount) + '). تم اعتماد القائمة الفعلية لمنع عرض عدد مضلل.</p>' : '') +
       'الأسهم النشطة: ' + esc(data.active_stocks ?? 'غير متاح') +
       ' · بيانات قديمة: ' + esc(quality.stale ?? 0) +
       ' · لا توجد أسعار: ' + esc(quality.no_data ?? 0) +
@@ -569,7 +575,7 @@
       await adjustLevels(data);
       renderReport(data);
       setStatus('اكتمل التحليل. آخر جلسة: ' + (data.latest_session || 'غير متاح') +
-        ' · الأسهم المرشحة: ' + (data.recommended_count ?? (data.recommendations || []).length) +
+        ' · الأسهم المرشحة: ' + ((Array.isArray(data.recommendations) ? data.recommendations.length : 0)) +
         ' · تم فصل قائمة المتابعة عن الترشيحات.', 'ok');
     } catch (error) {
       console.error('Recommendations UI error:', error);
