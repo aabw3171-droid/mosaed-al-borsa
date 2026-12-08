@@ -1118,6 +1118,14 @@
     picksEl.parentNode.insertBefore(leadersBox, picksEl);
 
     var statusEl = document.getElementById("aiStatus");
+    // Keep the summary count aligned with the actual breakout engine result.
+    window.__breakoutPicks = [];
+    var summary = root.querySelector(".rc-summary summary");
+    if (summary)
+      summary.innerHTML = String(summary.innerHTML).replace(
+        /المرشحة\s+[0-9٠-٩]+/,
+        "المرشحة " + list.length
+      );
     if (!list.length) {
       if (statusEl)
         statusEl.textContent =
@@ -1153,12 +1161,6 @@
     });
     renderPicks(picksEl, "score");
 
-    var summary = root.querySelector(".rc-summary summary");
-    if (summary)
-      summary.innerHTML = String(summary.innerHTML).replace(
-        /المرشحة\s+[0-9٠-٩]+/,
-        "المرشحة " + list.length
-      );
     if (statusEl)
       statusEl.textContent =
         "اكتمل التحليل. آخر جلسة: " +
