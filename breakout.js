@@ -657,6 +657,7 @@
     };
     var normal = [],
       fast = [],
+      candidates = [],
       sets = [];
 
     var all = [];
@@ -691,10 +692,9 @@
       if (f.indexOf("السوق العام") >= 0) funnel.weakMarket++;
       if (f.indexOf("قوة نسبية") >= 0) funnel.weakRs++;
       if (e.setup && f.indexOf("سيولة") < 0) funnel.liquid++;
-      if (!e.ok) return;
-      funnel.ok++;
       var p = e.plan,
         st = e.stats;
+      if (!p || !st || !e.setup || !Number.isFinite(Number(e.score))) return;
       var item = {
         symbol: sym,
         name: names[sym] || sym,
@@ -721,7 +721,22 @@
         is_fast: st.close < CFG.fastPriceMax || st.atrPct >= CFG.fastAtrMin,
         sessions: S.n,
         rs: e.rs,
+        fails: e.fails.slice(),
+        qualified: e.ok,
       };
+      var hardReject = [
+        "بيانات غير كافية", "بيانات غير صالحة", "سيولة ضعيفة",
+        "السهم مرتفع جدًا (تشبع)", "لا يوجد اختراق ولا ارتداد من متوسط 20",
+        "خطة غير صالحة", "العائد أقل من المخاطرة المطلوبة",
+        "الدخول بعيد عن السعر", "اختراق بدون حجم كافٍ",
+        "هبوط بحجم مرتفع", "مقاومة قريبة فوق الدخول"
+      ];
+      var unsafe = item.fails.some(function (reason) {
+        return hardReject.indexOf(reason) >= 0;
+      });
+      if (!unsafe) candidates.push(item);
+      if (!e.ok) return;
+      funnel.ok++;
       (item.is_fast ? fast : normal).push(item);
     });
     function byScore(x, y) {
@@ -729,6 +744,7 @@
     }
     normal.sort(byScore);
     fast.sort(byScore);
+    candidates.sort(byScore);
     var bt = null;
     try {
       bt = backtest(sets, ctx);
@@ -742,6 +758,7 @@
       regime: rgNow,
       normal: normal.slice(0, CFG.maxNormal),
       fast: fast.slice(0, CFG.maxFast),
+      leaders: candidates.slice(0, 3),
       backtest: bt,
     };
   }
@@ -779,8 +796,9 @@
       "</span><b>" +
       esc(num(x.score, 0)) +
       "/100</b><span>" +
-      esc(tag) +
+      esc(x.qualified ? "اجتاز الشروط" : "تحت المراقبة") +
       "</span></div>" +
+      (x.fails && x.fails.length ? '<p class="rc-muted" style="padding:4px 10px;color:#8a4b16">ملاحظات: ' + esc(x.fails.join(" · ")) + '</p>' : '') +
       '<div class="rc-name"><span>' +
       esc(x.name) +
       "</span><small>اسم الشركة</small></div>" +
@@ -1068,6 +1086,10 @@
     var rows = await loadRows(db, notes);
     var res = compute(rows, stocksRes.data || []);
     var list = res.normal.concat(res.fast);
+    var leaders = res.leaders || [];
+
+    var oldLeaders = document.getElementById("boLeaders");
+    if (oldLeaders && oldLeaders.parentNode) oldLeaders.parentNode.removeChild(oldLeaders);
 
     var oldNote = document.getElementById("boNote");
     if (oldNote && oldNote.parentNode) oldNote.parentNode.removeChild(oldNote);
@@ -1085,6 +1107,16 @@
       noteHtml(res, notes);
     picksEl.parentNode.insertBefore(note, picksEl);
 
+    var leadersBox = document.createElement("section");
+    leadersBox.id = "boLeaders";
+    leadersBox.style.cssText = "margin:12px 0;padding:10px;background:#fff;border:1px solid #d9e3ec;border-radius:10px";
+    leadersBox.innerHTML =
+      '<h3 style="margin:4px 0 8px">أقوى 3 مرشحين فنيًا (' + leaders.length + ')</h3>' +
+      '<p class="rc-muted">ترتيب للمراقبة حسب القوة الفنية. أي سهم لم يجتز الشروط الكاملة يظل تحت المراقبة وليس توصية شراء.</p>' +
+      (leaders.length ? '<div class="rc-grid">' + leaders.map(cardHtml).join("") + '</div>' :
+        '<div class="rc-empty">لا توجد فرص فنية مكتملة تسمح بإعداد خطة آمنة حاليًا.</div>');
+    picksEl.parentNode.insertBefore(leadersBox, picksEl);
+
     var statusEl = document.getElementById("aiStatus");
     if (!list.length) {
       if (statusEl)
@@ -1093,7 +1125,7 @@
           (res.latest || "غير متاح") +
           " · مفيش أسهم اجتازت كل الشروط النهاردة. الأفضل الانتظار بدل الدخول بقوة.";
       picksEl.innerHTML =
-        '<div class="rc-empty">لا توجد فرصة تجتاز شروط القوة والمخاطرة في آخر جلسة.' +
+        '<div class="rc-empty">لا توجد فرصة تجتاز شروط القوة والمخاطرة في آخر جلسة. راجع قسم أقوى 3 مرشحين للمراقبة فقط.' +
         (res.regime &&
         (res.regime.b50 < CFG.minBreadth50 ||
           res.regime.b20 < CFG.minBreadth20 ||
