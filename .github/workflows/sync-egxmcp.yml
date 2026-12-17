@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       max_batches:
-        description: "Maximum number of small batches (3 stocks each)"
+        description: "Maximum number of small batches (3 stocks each; enough for all active stocks)"
         required: false
-        default: "30"
+        default: "110"
         type: string
   schedule:
     - cron: "35 13 * * 0-4"
@@ -18,14 +18,14 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - name: Sync missing EGX price history through EGX MCP
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           EGXMCP_KEY: ${{ secrets.EGXMCP_KEY }}
-          MAX_BATCHES: ${{ inputs.max_batches || '30' }}
+          MAX_BATCHES: ${{ inputs.max_batches || '110' }}
         run: |
           python - <<'PY'
           import json, os, sys, time, urllib.request, urllib.error
@@ -33,7 +33,7 @@ jobs:
           base = os.environ["SUPABASE_URL"].rstrip("/")
           service_key = os.environ["SUPABASE_SERVICE_ROLE_KEY"].strip()
           mcp_key = os.environ["EGXMCP_KEY"].strip()
-          max_batches = max(1, min(int(os.environ.get("MAX_BATCHES", "30")), 30))
+          max_batches = max(1, min(int(os.environ.get("MAX_BATCHES", "110")), 110))
           if not base or not service_key or not mcp_key:
               sys.exit("Missing SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, or EGXMCP_KEY")
 
