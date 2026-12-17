@@ -85,7 +85,7 @@
       const dateFrom = since.toISOString().slice(0, 10);
       const prices = [];
       for (let offset = 0; ; offset += 1000) {
-        const { data, error } = await window.sb.from('prices')
+        const { data, error } = await window.sb.from("adjusted_prices")
           .select('symbol,trade_date,close,volume').gte('trade_date', dateFrom)
           .order('trade_date', { ascending: true }).order('symbol').range(offset, offset + 999);
         if (error) throw error;
