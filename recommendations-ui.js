@@ -500,6 +500,12 @@
       ' · لا توجد أسعار: ' + esc(quality.no_data ?? 0) +
       ' · تاريخ غير كافٍ: ' + esc(quality.insufficient_history ?? 0) +
       (data.generated_at ? ' · وقت التقرير: ' + esc(new Date(data.generated_at).toLocaleString('ar-EG')) : '') +
+      '<br>حالة السوق: ' + esc(data.market_regime?.label || 'غير متاحة') +
+      ' · فوق متوسط 20: ' + esc(data.market_regime?.breadth20 ?? '—') + '%' +
+      ' · فوق متوسط 50: ' + esc(data.market_regime?.breadth50 ?? '—') + '%' +
+      ' · عينة القياس: ' + esc(data.market_regime?.sample_size ?? '—') +
+      '<br>تم تحليل: ' + esc(data.analyzed_total ?? data.analyzed ?? '—') +
+      ' · مستبعدة لجودة البيانات: ' + esc(data.excluded_total ?? excluded.length) +
       '<br>' + esc(data.methodology || 'النتائج مبنية على بيانات الإغلاق المسجلة وليست بثًا لحظيًا.') + '</div></details>';
 
     html += '<div class="rc-controls"><label for="rcSort">ترتيب المرشحين:</label><select id="rcSort">' +
