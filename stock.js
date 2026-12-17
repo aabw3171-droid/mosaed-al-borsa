@@ -5,7 +5,7 @@ window.showStock = async function (symbol, name) {
   const box = document.getElementById("stBox");
   box.textContent = "جاري التحميل...";
   let { data, error } = await sb
-    .from("prices")
+    .from("adjusted_prices")
     .select("trade_date,high,low,close,volume")
     .eq("symbol", symbol)
     .order("trade_date", { ascending: false })
