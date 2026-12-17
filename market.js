@@ -40,7 +40,7 @@ window.showMarket = async function () {
   const by = {};
 
   for (let f = 0; ; f += 1000) {
-    const pr = await sb.from('prices')
+    const pr = await sb.from('adjusted_prices')
       .select('symbol,trade_date,close,volume')
       .gte('trade_date', since)
       .order('trade_date', { ascending: true })
