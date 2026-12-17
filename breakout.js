@@ -21,8 +21,8 @@
     r2: 2.5 /* الهدف الثاني = 2.5 × المخاطرة */,
     t1CapPct: 0.1 /* سقف الهدف الأول +10% */,
     t2CapPct: 0.15 /* سقف الهدف الثاني +15% (حد الجلسة في البورصة 20%) */,
-    maxNormal: 8,
-    maxFast: 4,
+    maxNormal: 3,
+    maxFast: 2,
     fastPriceMax: 5 /* سهم رخيص = أقل من 5 جنيه */,
     fastAtrMin: 0.06 /* أو تذبذب يومي (ATR) >= 6% */,
     btEntryDays: 3 /* الاختبار التاريخي: صلاحية الدخول 3 جلسات */,
@@ -34,7 +34,9 @@
     rsOn: 1 /* القوة النسبية */,
     minRs: 0.6 /* ترتيب عائد 60 جلسة بين الأسهم (0-1) */,
     rs20Min: 0.5,
-    costPct: 0.004 /* تكلفة ذهاب وإياب */,
+    costPct: 0.004 /* عمولة ورسوم ذهاب وإياب تقديرية قابلة للضبط */,
+    slippagePct: 0.002 /* انزلاق إجمالي ذهاب وإياب: 0.1% لكل جانب */,
+    minTurnoverFast: 1000000 /* حد سيولة أعلى للأسهم الأقل من 5 جنيهات */,
   };
 
   function esc(v) {
@@ -305,6 +307,7 @@
     var turn = median(S.to.slice(Math.max(0, i - 19), i + 1));
     R.turnover = turn;
     if (turn < CFG.minTurnover) R.fails.push("سيولة ضعيفة");
+    if (c < CFG.fastPriceMax && turn < CFG.minTurnoverFast) R.fails.push("سيولة غير كافية للأسهم الأقل من 5 جنيهات");
 
     /* بوابة 2: الاتجاه الصاعد */
     var slope50 = S.s50[i - 10] != null ? s50 / S.s50[i - 10] - 1 : 0;
@@ -587,6 +590,7 @@
             r = cr;
           }
         }
+        r -= (p.entry * (CFG.costPct + CFG.slippagePct)) / risk;
         T[res]++;
         T.sumR += r;
         if (r > 0) T.wins++;
@@ -725,7 +729,7 @@
         qualified: e.ok,
       };
       var hardReject = [
-        "بيانات غير كافية", "بيانات غير صالحة", "سيولة ضعيفة", "الاتجاه غير صاعد",
+        "بيانات غير كافية", "بيانات غير صالحة", "سيولة ضعيفة", "سيولة غير كافية للأسهم الأقل من 5 جنيهات", "الاتجاه غير صاعد",
         "السهم مرتفع جدًا (تشبع)", "لا يوجد اختراق ولا ارتداد من متوسط 20",
         "خطة غير صالحة", "العائد أقل من المخاطرة المطلوبة",
         "الدخول بعيد عن السعر", "اختراق بدون حجم كافٍ",
@@ -886,7 +890,7 @@
           (function (f) {
             ps.push(
               db
-                .from("prices")
+                .from("adjusted_prices")
                 .select("symbol,trade_date,close,high,low,volume")
                 .order("trade_date", { ascending: false })
                 .order("symbol", { ascending: true })
@@ -909,7 +913,7 @@
         for (var q = 0; q < rows.length; q++) seen[rows[q].trade_date] = 1;
         if (Object.keys(seen).length >= CFG.historySessions) break;
       }
-      diag.push("صفوف محمّلة: " + rows.length);
+      diag.push("صفوف أسعار معدلة محمّلة: " + rows.length);
     } catch (e) {
       diag.push("خطأ تحميل: " + (e && e.message ? e.message : e));
     }
@@ -1041,7 +1045,7 @@
         (b.filled < 30
           ? " <b>العينة صغيرة (أقل من 30 صفقة)، لا تعتمد على النسبة.</b>"
           : "") +
-        '<br><span style="color:#6b7f70">الاختبار على نفس البيانات المحمّلة، يفترض تنفيذ الدخول عند السعر المحدد ويقدّم الوقف لو لمس الوقف والهدف في نفس الجلسة. الماضي لا يضمن المستقبل.</span>';
+        '<br><span style="color:#6b7f70">النتائج صافية بعد تكلفة ذهاب وإياب " + Math.round(CFG.costPct * 10000) + " نقطة أساس وانزلاق إجمالي " + Math.round(CFG.slippagePct * 10000) + " نقطة أساس (قابلان للضبط). يُفترض لمس الوقف قبل الهدف عند اجتماعهما في الجلسة نفسها. الماضي لا يضمن المستقبل.</span>';
     } else {
       h +=
         '<br><span style="color:#6b7f70">الاختبار التاريخي: لا توجد إشارات كافية في البيانات المحمّلة.</span>';
@@ -1072,6 +1076,23 @@
     if (!db) return;
     var notes = [],
       stocksRes = { data: [] };
+    try {
+      var healthRes = await db.from("market_data_health").select("*").maybeSingle();
+      if (healthRes.error || !healthRes.data || healthRes.data.recommendations_allowed !== true) {
+        var h = healthRes.data || {};
+        picksEl.innerHTML = '<div class="rc-empty">تم إيقاف الترشيحات: بيانات آخر جلسة غير مكتملة أو غير متطابقة مع المؤشرات. آخر الأسعار: ' + esc(h.latest_price_date || "غير متاح") + ' · آخر جلسة المؤشرات: ' + esc(h.latest_common_index_date || "غير متاح") + ' · تغطية الأسعار: ' + esc(h.latest_price_coverage == null ? "غير متاحة" : (Number(h.latest_price_coverage) * 100).toFixed(1) + "%") + '</div>';
+        var status = document.getElementById("aiStatus");
+        if (status) status.textContent = "الترشيحات متوقفة لحين اكتمال آخر جلسة وتحديث المؤشرات والأسهم.";
+        window.__breakoutPicks = [];
+        return;
+      }
+    } catch (healthError) {
+      picksEl.textContent = "تم إيقاف الترشيحات لأن التحقق من حداثة البيانات تعذر.";
+      var healthStatus = document.getElementById("aiStatus");
+      if (healthStatus) healthStatus.textContent = "فشل التحقق من حداثة بيانات السوق.";
+      window.__breakoutPicks = [];
+      return;
+    }
     try {
       stocksRes = await db
         .from("stocks")
