@@ -122,7 +122,7 @@
     const db = window.sb;
     if (!db || !symbols.length) return out;
     const since = new Date(Date.now() - 50 * 86400000).toISOString().slice(0, 10);
-    const res = await db.from('prices').select('symbol,trade_date,close')
+    const res = await db.from("adjusted_prices").select('symbol,trade_date,close')
       .in('symbol', symbols).gte('trade_date', since)
       .order('trade_date', {ascending: true}).limit(5000);
     if (res.error) throw res.error;
