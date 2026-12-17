@@ -1,6 +1,9 @@
 name: Sync EGX Prices from EGX MCP
 
 on:
+  push:
+    paths:
+      - ".github/workflows/sync-egxmcp.yml"
   workflow_dispatch:
     inputs:
       max_batches:
@@ -89,8 +92,7 @@ jobs:
                   print("STOP: EGX MCP rate limit; next scheduled run will continue with the stalest symbols.")
                   break
               if failed:
-                  print("STOP: one or more symbols failed; avoid hammering the provider.")
-                  break
+                  print("CONTINUE: failed symbols recorded and skipped for this run; continue with remaining symbols after the normal delay.")
               if int(result.get("requested") or 0) == 0:
                   print("DONE: every active symbol has been attempted in this run.")
                   break
