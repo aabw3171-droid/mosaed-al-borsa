@@ -4,24 +4,30 @@ on:
   workflow_dispatch:
     inputs:
       bars:
-        description: "عدد الجلسات التاريخية"
+        description: "عدد الجلسات التاريخية لكل مؤشر"
         required: false
         default: "365"
         type: string
+  schedule:
+    - cron: "40 13 * * 0-4"
 
+concurrency:
+  group: tradingview-egx-indices
+  cancel-in-progress: false
 
 jobs:
   update-indices:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - run: pip install websocket-client
-      - name: Update indices from TradingView
+      - name: Update EGX30, EGX70 EWI and EGX100 EWI from TradingView
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          BARS: ${{ inputs.bars || '10' }}
+          BARS: ${{ inputs.bars || '365' }}
         run: python scripts/update_indices_tradingview.py
