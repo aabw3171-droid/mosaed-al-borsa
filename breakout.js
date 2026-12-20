@@ -1078,7 +1078,23 @@
       stocksRes = { data: [] };
     try {
       var healthRes = await db.from("market_data_health").select("*").maybeSingle();
-      if (healthRes.error || !healthRes.data || healthRes.data.recommendations_allowed !== true) {
+      var healthData = healthRes.data || {};
+      var healthPriceDate = String(healthData.latest_price_date || "");
+      var healthIndexDate = String(healthData.latest_common_index_date || "");
+      var healthCoverage = Number(healthData.latest_price_coverage || 0);
+      var healthIndexCount = Number(healthData.index_count || 0);
+      var healthActive = Number(healthData.active_symbols || 0);
+      var healthPriced = Number(healthData.priced_symbols || 0);
+      var healthAnyIndexDate = String(healthData.latest_any_index_date || "");
+      var healthAllowed = !healthRes.error &&
+        !!healthPriceDate &&
+        healthPriceDate === healthIndexDate &&
+        healthIndexDate === healthAnyIndexDate &&
+        healthIndexCount === 3 &&
+        healthActive > 0 &&
+        healthPriced > 0 &&
+        healthCoverage >= 0.89;
+      if (!healthAllowed) {
         var h = healthRes.data || {};
         picksEl.innerHTML = '<div class="rc-empty">تم إيقاف الترشيحات: بيانات آخر جلسة غير مكتملة أو غير متطابقة مع المؤشرات. آخر الأسعار: ' + esc(h.latest_price_date || "غير متاح") + ' · آخر جلسة المؤشرات: ' + esc(h.latest_common_index_date || "غير متاح") + ' · تغطية الأسعار: ' + esc(h.latest_price_coverage == null ? "غير متاحة" : (Number(h.latest_price_coverage) * 100).toFixed(1) + "%") + '</div>';
         var status = document.getElementById("aiStatus");
