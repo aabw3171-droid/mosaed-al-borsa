@@ -1,6 +1,10 @@
 name: Update EGX Stock Prices (TradingView)
 
 on:
+  push:
+    paths:
+      - ".github/workflows/update-prices-tradingview.yml"
+      - "scripts/update_prices_tradingview.py"
   workflow_dispatch:
     inputs:
       target_date:
