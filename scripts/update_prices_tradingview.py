@@ -139,61 +139,8 @@ def main():
     print("أسهم بتاريخ مختلف:", len(wrong_date), wrong_date[:20])
     print("أسهم ليس لها سعر:", len(missing), missing)
 
-    # جلب EGX30 بطلب مستقل
+    # هذا السكربت مسؤول عن الأسهم فقط؛ المؤشرات تُحدّث منفصلة إلى index_prices.
     index_row = None
-
-    try:
-        index_data = scan_tradingview("index")
-        print("عدد المؤشرات من TradingView:", len(index_data))
-
-        for item in index_data:
-            values = item.get("d", [])
-
-            if len(values) < 7:
-                continue
-
-            name, close, op, hi, lo, vol, ts = values
-            symbol = str(name).strip().upper()
-
-            if symbol not in ("EGX30", "EGX:EGX30"):
-                continue
-
-            trade_day = get_trade_day(ts)
-
-            print(
-                "تم العثور على EGX30:",
-                symbol,
-                "الإغلاق:", close,
-                "التاريخ:", trade_day
-            )
-
-            if close is None or trade_day != target:
-                print("بيانات المؤشر غير صالحة أو بتاريخ مختلف.")
-                break
-
-            db_symbol = known.get("EGX30")
-
-            if not db_symbol:
-                print("EGX30 غير موجود ضمن الأسهم النشطة في Supabase.")
-                break
-
-            index_row = {
-                "symbol": db_symbol,
-                "trade_date": target,
-                "open": op,
-                "high": hi,
-                "low": lo,
-                "close": close,
-                "volume": int(vol) if vol is not None else None
-            }
-            break
-
-        if index_row is None:
-            print("لم يتم تأكيد سعر EGX30 من TradingView.")
-
-    except Exception as e:
-        print("تعذر جلب المؤشر:", str(e))
-        print("لن يتم حفظ سعر للمؤشر.")
 
     # حفظ الأسعار الصالحة فقط
     all_rows = rows[:]
