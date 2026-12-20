@@ -1,6 +1,10 @@
 name: Update EGX Indices (TradingView)
 
 on:
+  push:
+    paths:
+      - ".github/workflows/update-indices-tradingview.yml"
+      - "scripts/update_indices_tradingview.py"
   workflow_dispatch:
     inputs:
       bars:
