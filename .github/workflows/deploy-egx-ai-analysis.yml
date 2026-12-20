@@ -34,3 +34,4 @@ jobs:
           fi
           supabase link --project-ref tcuebdfptqmgstlavthk
           supabase functions deploy egx-ai-analysis --project-ref tcuebdfptqmgstlavthk
+# Trigger deployment after configuring SUPABASE_ACCESS_TOKEN
