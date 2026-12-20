@@ -1,5 +1,5 @@
 
-"""تحديث أسعار إغلاق أسهم ومؤشر البورصة المصرية من TradingView."""
+"""تحديث أسعار إغلاق أسهم البورصة المصرية من TradingView."""
 import os
 import sys
 import json
@@ -139,14 +139,8 @@ def main():
     print("أسهم بتاريخ مختلف:", len(wrong_date), wrong_date[:20])
     print("أسهم ليس لها سعر:", len(missing), missing)
 
-    # هذا السكربت مسؤول عن الأسهم فقط؛ المؤشرات تُحدّث منفصلة إلى index_prices.
-    index_row = None
-
     # حفظ الأسعار الصالحة فقط
     all_rows = rows[:]
-
-    if index_row:
-        all_rows.append(index_row)
 
     if not all_rows:
         print("لا توجد أسعار صالحة. لم يتم تعديل شيء.")
@@ -172,10 +166,7 @@ def main():
 
     print("تم حفظ", len(rows), "سعر سهم بتاريخ", target)
 
-    if index_row:
-        print("تم حفظ سعر EGX30 من TradingView.")
-    else:
-        print("لم يتم حفظ EGX30 لعدم تأكيد بياناته.")
+    print("مصدر أسعار الأسهم: TradingView. المؤشرات تُحدّث في index_prices بمهمة منفصلة.")
 
 
 if __name__ == "__main__":
