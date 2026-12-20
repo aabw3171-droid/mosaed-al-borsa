@@ -21,6 +21,7 @@ INDICES = {
     "EGX30": "EGX:EGX30",
     "EGX70EWI": "EGX:EGX70EWI",
     "EGX100EWI": "EGX:EGX100EWI",
+    "SHARIAH33": "EGX:SHARIAH",
 }
 
 def frame(method, params):
