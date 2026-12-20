@@ -29,7 +29,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install websocket-client
-      - name: Update EGX30, EGX70 EWI and EGX100 EWI from TradingView
+      - name: Update EGX30, EGX70 EWI, EGX100 EWI and Shariah 33 from TradingView
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
