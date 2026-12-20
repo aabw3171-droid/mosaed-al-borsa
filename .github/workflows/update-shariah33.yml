@@ -6,27 +6,28 @@ on:
       bars:
         description: "عدد جلسات مؤشر الشريعة المطلوب حفظها"
         required: true
-        default: "60"
+        default: "365"
         type: string
+  schedule:
+    - cron: "45 13 * * 0-4"
+
+concurrency:
+  group: tradingview-shariah33
+  cancel-in-progress: false
 
 jobs:
   update-shariah33:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-
-      - name: Install dependency
-        run: pip install websocket-client
-
+      - run: pip install websocket-client
       - name: Update SHARIAH33 from TradingView
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          BARS: ${{ inputs.bars || '60' }}
+          BARS: ${{ inputs.bars || '365' }}
         run: python scripts/update_shariah33.py
