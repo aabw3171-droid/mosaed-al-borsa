@@ -1,5 +1,4 @@
-
-name: Update EGX Prices (TradingView)
+name: Update EGX Stock Prices (TradingView)
 
 on:
   workflow_dispatch:
@@ -9,20 +8,24 @@ on:
         required: false
         default: ""
         type: string
+  schedule:
+    - cron: "15 13 * * 0-4"
+    - cron: "30 14 * * 0-4"
 
+concurrency:
+  group: tradingview-stock-prices
+  cancel-in-progress: false
 
 jobs:
   update-prices:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-
-      - name: Update EGX prices from TradingView
+      - name: Update EGX stock prices from TradingView
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
