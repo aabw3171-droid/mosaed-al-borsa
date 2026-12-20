@@ -606,9 +606,12 @@
 
   /* ===== حساب الترشيحات لكل الأسهم ===== */
   function compute(rows, stocks) {
+    var activeSymbols = {};
+    (stocks || []).forEach(function (s) { if (s && s.symbol) activeSymbols[s.symbol] = true; });
     var bySym = {};
     (rows || []).forEach(function (r) {
       if (!r || !r.symbol) return;
+      if (Object.keys(activeSymbols).length && !activeSymbols[r.symbol]) return;
       if (!(Number(r.close) > 0)) return;
       (bySym[r.symbol] = bySym[r.symbol] || []).push(r);
     });
@@ -649,6 +652,34 @@
       enoughSessions: 0,
       onLatest: 0,
     };
+    var quality = {
+      active: (stocks || []).length,
+      eligible: 0,
+      stale: 0,
+      noData: 0,
+      insufficient: 0,
+      coverage: 0,
+      latest: latest,
+    };
+    (stocks || []).forEach(function (stock) {
+      var a = bySym[stock.symbol] || [];
+      if (!a.length) {
+        quality.noData++;
+        return;
+      }
+      var lastDate = String(a[a.length - 1].trade_date);
+      if (lastDate !== latest) {
+        quality.stale++;
+        return;
+      }
+      if (a.length < CFG.minSessions) {
+        quality.insufficient++;
+        return;
+      }
+      quality.eligible++;
+    });
+    quality.coverage = quality.active ? quality.eligible / quality.active * 100 : 0;
+
     var funnel = {
       analyzed: 0,
       trend: 0,
@@ -758,6 +789,7 @@
     return {
       latest: latest,
       diag: diag,
+      quality: quality,
       funnel: funnel,
       regime: rgNow,
       normal: normal.slice(0, CFG.maxNormal),
@@ -1077,39 +1109,6 @@
     var notes = [],
       stocksRes = { data: [] };
     try {
-      var healthRes = await db.from("market_data_health").select("*").maybeSingle();
-      var healthData = healthRes.data || {};
-      var healthPriceDate = String(healthData.latest_price_date || "");
-      var healthIndexDate = String(healthData.latest_common_index_date || "");
-      var healthCoverage = Number(healthData.latest_price_coverage || 0);
-      var healthIndexCount = Number(healthData.index_count || 0);
-      var healthActive = Number(healthData.active_symbols || 0);
-      var healthPriced = Number(healthData.priced_symbols || 0);
-      var healthAnyIndexDate = String(healthData.latest_any_index_date || "");
-      var healthAllowed = !healthRes.error &&
-        !!healthPriceDate &&
-        healthPriceDate === healthIndexDate &&
-        healthIndexDate === healthAnyIndexDate &&
-        healthIndexCount === 3 &&
-        healthActive > 0 &&
-        healthPriced > 0 &&
-        healthCoverage >= 0.89;
-      if (!healthAllowed) {
-        var h = healthRes.data || {};
-        picksEl.innerHTML = '<div class="rc-empty">تم إيقاف الترشيحات: بيانات آخر جلسة غير مكتملة أو غير متطابقة مع المؤشرات. آخر الأسعار: ' + esc(h.latest_price_date || "غير متاح") + ' · آخر جلسة المؤشرات: ' + esc(h.latest_common_index_date || "غير متاح") + ' · تغطية الأسعار: ' + esc(h.latest_price_coverage == null ? "غير متاحة" : (Number(h.latest_price_coverage) * 100).toFixed(1) + "%") + '</div>';
-        var status = document.getElementById("aiStatus");
-        if (status) status.textContent = "الترشيحات متوقفة لحين اكتمال آخر جلسة وتحديث المؤشرات والأسهم.";
-        window.__breakoutPicks = [];
-        return;
-      }
-    } catch (healthError) {
-      picksEl.textContent = "تم إيقاف الترشيحات لأن التحقق من حداثة البيانات تعذر.";
-      var healthStatus = document.getElementById("aiStatus");
-      if (healthStatus) healthStatus.textContent = "فشل التحقق من حداثة بيانات السوق.";
-      window.__breakoutPicks = [];
-      return;
-    }
-    try {
       stocksRes = await db
         .from("stocks")
         .select("symbol,name")
@@ -1123,6 +1122,23 @@
     var rows = await loadRows(db, notes);
     var res = compute(rows, stocksRes.data || []);
     var list = res.normal.concat(res.fast);
+
+    var oldQuality = document.getElementById("boDataQuality");
+    if (oldQuality && oldQuality.parentNode) oldQuality.parentNode.removeChild(oldQuality);
+    var qualityBox = document.createElement("div");
+    qualityBox.id = "boDataQuality";
+    qualityBox.className = "rc-muted";
+    qualityBox.style.cssText = "margin:8px 0;padding:10px 12px;border:1px solid #d9e3ec;border-radius:10px;background:#f7fafc;line-height:1.8";
+    qualityBox.innerHTML =
+      "<b>جلسة التحليل وجودة البيانات</b><br>" +
+      "تاريخ الجلسة: " + esc(res.latest || "غير متاح") +
+      " · تغطية الأسهم النشطة: " + esc(num(res.quality.coverage, 1)) + "%" +
+      " (" + esc(res.quality.eligible) + " من " + esc(res.quality.active) + ")" +
+      "<br>مستبعدة: بيانات قديمة " + esc(res.quality.stale) +
+      " · بلا أسعار " + esc(res.quality.noData) +
+      " · تاريخ غير كافٍ " + esc(res.quality.insufficient) +
+      "<br><span>يتم تحليل الأسهم التي لديها بيانات مكتملة حتى تاريخ الجلسة المعروض فقط. انخفاض التغطية لا يخفي النتائج، لكنه يظهر بوضوح هنا.</span>";
+    picksEl.parentNode.insertBefore(qualityBox, picksEl);
     var leaders = res.leaders || [];
 
     var oldLeaders = document.getElementById("boLeaders");
