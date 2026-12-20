@@ -30,7 +30,7 @@ def frame(method, params):
 def unpack(raw):
     import re
     messages = []
-    for match in re.finditer(r"~m~(\\d+)~m~", raw):
+    for match in re.finditer(r"~m~(\d+)~m~", raw):
         try:
             messages.append(json.loads(raw[match.end():match.end() + int(match.group(1))]))
         except Exception:
