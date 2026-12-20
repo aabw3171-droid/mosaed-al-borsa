@@ -32,6 +32,4 @@ jobs:
             echo "Missing GitHub secret: SUPABASE_ACCESS_TOKEN"
             exit 1
           fi
-          supabase link --project-ref tcuebdfptqmgstlavthk
           supabase functions deploy egx-ai-analysis --project-ref tcuebdfptqmgstlavthk --yes
-# Trigger deployment after configuring SUPABASE_ACCESS_TOKEN
