@@ -256,7 +256,14 @@ Deno.serve(async (req: Request) => {
         const lastDate = String(last.trade_date).slice(0, 10);
         const hasSessionPrice = lastDate === latestSession;
 
-        if (!hasSessionPrice) {
+        // لا نستبعد السهم لمجرد أن آخر تداول له يسبق جلسة السوق العامة بيوم أو عدة أيام.
+        // قد لا يكون السهم قد نفذ تداولات في كل جلسة؛ نقبل آخر سعر خلال 5 أيام تقويمية،
+        // مع إبقاء تاريخ السعر الفعلي ظاهرًا وعدم احتسابه ضمن تغطية جلسة السوق الحالية.
+        const stockDateAge = Math.round(
+          (Date.parse(latestSession + "T00:00:00Z") -
+            Date.parse(lastDate + "T00:00:00Z")) / 86400000,
+        );
+        if (!hasSessionPrice && (!Number.isFinite(stockDateAge) || stockDateAge > 5 || stockDateAge < 0)) {
           return {
             kind: "stale",
             symbol: stock.symbol,
@@ -267,7 +274,9 @@ Deno.serve(async (req: Request) => {
           };
         }
 
-        if (ordered.length < 30) {
+        // 20 جلسة تكفي لحساب متوسط 20 و RSI؛ متوسط 50 يظل غير متاح
+        // تلقائيًا، وبالتالي لا يجتاز السهم شرط الاتجاه الذي يعتمد على MA50.
+        if (ordered.length < 20) {
           return {
             kind: "short",
             symbol: stock.symbol,
@@ -369,6 +378,12 @@ Deno.serve(async (req: Request) => {
           !severeNegativeNews;
 
         const reasons: string[] = [];
+        if (!hasSessionPrice) {
+          reasons.push("آخر تداول مسجل بتاريخ " + lastDate + "؛ السعر مقبول للتحليل ضمن مهلة 5 أيام، لكنه ليس سعر جلسة السوق المرجعية.");
+        }
+        if (ma50 === null) {
+          reasons.push("لا يتوفر 50 جلسة لحساب متوسط 50؛ لذلك لا يجتاز السهم شرط الاتجاه المطلوب للترشيح.");
+        }
         if (ma20 !== null && close > ma20) {
           reasons.push("الإغلاق أعلى متوسط 20 جلسة");
         }
@@ -404,7 +419,8 @@ Deno.serve(async (req: Request) => {
 
         return {
           kind: "ok",
-          has_session_price: true,
+          has_session_price: hasSessionPrice,
+          last_date: lastDate,
           symbol: stock.symbol,
           name: stock.name,
           close: round(close, 3),
