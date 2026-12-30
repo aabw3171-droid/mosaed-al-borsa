@@ -378,7 +378,66 @@ Deno.serve(async (req: Request) => {
         if (latestMaterialNews) reasons.push("خبر جوهري " + (latestMaterialNews.sentiment === "positive" ? "إيجابي" : "سلبي") + ": " + latestMaterialNews.title);
         if (severeNegativeNews) reasons.push("تحذير: خبر سلبي جوهري يمنع الترشيح.");
 
-
+        return {
+          kind: "ok",
+          has_session_price: true,
+          symbol: stock.symbol,
+          name: stock.name,
+          close: round(close, 3),
+          lastPrice: round(close, 3),
+          change_percent: round(change),
+          changePct: round(change),
+          rsi14: round(r),
+          rsi: round(r),
+          ma20: round(ma20, 3),
+          ma50: round(ma50, 3),
+          atr14: round(atr14, 4),
+          volume_ratio: round(volRatio),
+          turnover_egp: round(lastTurnover, 0),
+          avg_turnover_20: round(avgTurnover, 0),
+          turnover_ratio: round(turnoverRatio),
+          close_to_year_high_pct: round(closeToYearHighPct, 2),
+          year_high: round(yearHigh, 3),
+          setup: entryType,
+          trend_pass: trendPass,
+          pullback_pass: pullbackPass,
+          breakout_pass: breakoutPass,
+          low_price_liquidity_pass: lowPriceLiquidityPass,
+          liquidity_score: liquidityScore,
+          news_score: newsScore,
+          news_count: symbolNews.length,
+          latest_news: latestNews ? {
+            title: latestNews.title, source: latestNews.source,
+            published_at: latestNews.published_at, link: latestNews.link,
+            sentiment: latestNews.sentiment, is_material: latestNews.is_material,
+          } : null,
+          latest_material_news: latestMaterialNews ? {
+            title: latestMaterialNews.title, source: latestMaterialNews.source,
+            published_at: latestMaterialNews.published_at, link: latestMaterialNews.link,
+            sentiment: latestMaterialNews.sentiment, impact_score: latestMaterialNews.impact_score,
+          } : null,
+          technical_score: technicalScore,
+          score: round(finalScore, 1),
+          support: round(support, 3),
+          resistance: round(resistance, 3),
+          breakout: breakoutPass,
+          eligible,
+          entry_low: round(entry, 3),
+          entry_high: round(entry, 3),
+          target1: round(target1, 3),
+          target2: null,
+          stop_loss: round(stop, 3),
+          risk_pct: round(riskPct, 2),
+          reward_risk: round(rr, 2),
+          trailing_stop_atr: 1.5,
+          trailing_exit_ma20: true,
+          position_risk_pct: 1,
+          max_open_positions: 5,
+          sessions: ordered.length,
+          reasons,
+          why: reasons,
+          recommendation: eligible ? "مرشح دخول" : "متابعة دون دخول",
+        };
       }));
 
       for (const x of computed) {
@@ -1018,26 +1077,32 @@ Deno.serve(async (req: Request) => {
       ? "ضعيف"
       : "مختلط";
 
-    const regimePenalty = marketRegime === "ضعيف"
-      ? 12
-      : marketRegime === "مختلط"
-      ? 5
-      : 0;
-
+    const regimePenalty = marketRegime === "مختلط" ? 5 : 0;
     for (const x of results) {
       x.market_regime = marketRegime;
       x.market_regime_penalty = regimePenalty;
       x.score = round(Math.max(0, Number(x.score || 0) - regimePenalty), 1);
-      if (regimePenalty > 0) {
-        x.reasons.push("خصم " + regimePenalty + " نقاط بسبب حالة السوق " + marketRegime);
+      if (regimePenalty > 0) x.reasons.push("خصم 5 نقاط بسبب حالة السوق المختلط.");
+    }
+    const strongMarket = marketRegime === "إيجابي" && breadth50 > 0.50;
+    if (marketRegime === "ضعيف") {
+      for (const x of results) {
+        x.eligible = false;
+        x.recommendation = "مراقبة فقط - السوق ضعيف";
+        x.reasons.push("السوق ضعيف: لا توجد إشارات دخول مسموحة.");
+      }
+    } else if (!strongMarket) {
+      for (const x of results) {
+        x.eligible = false;
+        x.recommendation = "متابعة دون دخول - اتساع السوق لا يتجاوز 50%.";
       }
     }
-
     results.sort((a, b) => b.score - a.score);
-
-    // قائمة الترشيح منفصلة عن قائمة المتابعة؛ لا نملأها بأسهم غير مستوفية.
     const picks = results.filter((x) => x.eligible).slice(0, 5);
-    const watchlist = results.filter((x) => !x.eligible).slice(0, 5);
+    const watchlist = marketRegime === "ضعيف"
+      ? results.filter((x) => x.trend_pass && x.low_price_liquidity_pass).slice(0, 5)
+      : results.filter((x) => !x.eligible).slice(0, 5);
+    for (const x of watchlist) x.monitor_only = marketRegime === "ضعيف";
 
     return json({
       mode: requested ? "single" : "market",
@@ -1074,7 +1139,21 @@ Deno.serve(async (req: Request) => {
       },
       data_quality: { stale, no_data: noData, insufficient_history: insufficient },
       data_quality_details: excluded,
-      methodology: "الترشيحات الفنية للجلسة القادمة: حجم آخر جلسة أكبر من 1.5 مرة متوسط 20 جلسة، ومتوسط قيمة تداول مليون جنيه على الأقل للأسهم الأقل من 5 جنيهات، والإغلاق عند 95% على الأقل من أعلى اليوم وفوق متوسط 50 جلسة، ودرجة فنية 55 على الأقل، مع استبعاد الخبر السلبي الجوهري الشديد. تُخصم 12 نقطة في السوق الضعيف و5 في المختلط بدل إخفاء حالة السوق خلف قرار ثنائي. الأخبار المرتبطة تُعرض كعامل مساعد وليست تحققًا آليًا من صحة الخبر. الدرجة ليست احتمال نجاح إحصائي.",
+      risk_management: {
+        risk_per_trade_pct: 1,
+        max_open_positions: 5,
+        max_portfolio_open_risk_pct: 5,
+        stop_method: "الأبعد بين 2.25 ATR وآخر قاع، مع رفض الصفقة إذا تجاوز الوقف 8%.",
+        first_target: "2R؛ بيع نصف المركز.",
+        remainder_exit: "وقف متحرك 1.5 ATR أو إغلاق أسفل متوسط 20.",
+      },
+      backtest: {
+        minimum_trades_required: 100,
+        status: "لا توجد نتائج موثوقة معروضة حتى اكتمال 100 صفقة تاريخية على الأقل.",
+        profit_factor: null,
+        win_rate_pct: null,
+      },
+      methodology: "الارتداد من متوسط 20 داخل اتجاه صاعد هو الإعداد الأساسي، والاختراق ثانوي بشرط قرب 5% من قمة 52 أسبوعًا واتساع السوق فوق 50%. السوق الضعيف: أقوى خمسة أسهم للمراقبة فقط دون دخول. الوقف الأبعد بين 2.25 ATR وآخر قاع، والصفقة مرفوضة إذا تجاوز الوقف 8%. الهدف الأول 2R وبيع نصف المركز، والباقي بوقف متحرك 1.5 ATR أو إغلاق أسفل متوسط 20. يشترط عائد/مخاطرة 2 على الأقل ومخاطرة 1% من رأس المال للصفقة وبحد أقصى خمسة مراكز. لا تُعرض إحصاءات اختبار تاريخي قبل 100 صفقة مكتملة على الأقل.",
       recommendations: picks,
       watchlist,
     });
