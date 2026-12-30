@@ -394,55 +394,72 @@ if(error)throw error;
 if(!data)throw new Error('لم تصل استجابة من خدمة المزامنة.');    
 if(data.error)throw new Error(data.error);    
 
-if(Array.isArray(data.outcomes)){    
-  data.outcomes.forEach(item=>{    
-    if(item.symbol && item.status!=='failed' && !egxSyncAttemptedSymbols.includes(item.symbol)){    
-      egxSyncAttemptedSymbols.push(item.symbol);    
-    }    
-  });    
-}    
+let permanentNotFoundCount=0;
+let retryableFailureCount=0;
 
-if(data.indicesSynced && !(data.indexFailed>0)){    
-  egxSyncIndicesDone=true;    
-}    
+if(Array.isArray(data.outcomes)){
+  data.outcomes.forEach(item=>{
+    const errorText=typeof item.error==='string'
+      ? item.error
+      : JSON.stringify(item.error||{});
+    const isNotFound=item.status==='failed' &&
+      (/not_found/i.test(errorText) || /symbol .* was not found/i.test(errorText));
 
-egxSyncOffset=egxSyncAttemptedSymbols.length;    
+    if(isNotFound) permanentNotFoundCount++;
+    else if(item.status==='failed') retryableFailureCount++;
 
-progress.textContent=    
-  'الأسهم التي تمت مراجعتها: '+displayValue(egxSyncOffset)+    
-  ' | السجلات الجديدة: '+displayValue(data.inserted)+    
-  ' | الأخطاء: '+displayValue(data.failed)+    
-  ' | إجمالي الأسهم النشطة: '+displayValue(data.totalActive);    
+    if(item.symbol &&
+      (item.status!=='failed' || isNotFound) &&
+      !egxSyncAttemptedSymbols.includes(item.symbol)){
+      egxSyncAttemptedSymbols.push(item.symbol);
+    }
+  });
+}
 
-if(Array.isArray(data.outcomes)){    
-  const details=data.outcomes.map(item=>    
-    item.symbol+': '+item.status+    
-    ' ('+displayValue(item.bars)+')'+    
-    (item.error?' - '+item.error:'')    
-  ).join(' | ');    
-  progress.textContent+=' — '+details;    
-}    
+if(data.indicesSynced && !(data.indexFailed>0)){
+  egxSyncIndicesDone=true;
+}
 
-if(Array.isArray(data.dailySummaryOutcomes) && data.dailySummaryOutcomes.length){    
-  const indexDetails=data.dailySummaryOutcomes.map(item=>    
-    item.index+': '+item.status+    
-    ' ('+displayValue(item.rows)+' سجل)'+    
-    (item.error?' - '+item.error:'')    
-  ).join(' | ');    
-  progress.textContent+=' — نتائج المؤشرات: '+indexDetails;    
-}    
+egxSyncOffset=egxSyncAttemptedSymbols.length;
 
-const hasMore=egxSyncOffset < Number(data.totalActive||0) && Number(data.requested||0)>0;    
-nextBtn.disabled=!hasMore || Number(data.failed||0)>0 || Boolean(data.rateLimited);    
+progress.textContent=
+  'الأسهم التي تمت مراجعتها: '+displayValue(egxSyncOffset)+
+  ' | السجلات الجديدة: '+displayValue(data.inserted)+
+  ' | الأخطاء المؤقتة: '+displayValue(retryableFailureCount)+
+  ' | رموز غير معروفة: '+displayValue(permanentNotFoundCount)+
+  ' | إجمالي الأسهم النشطة: '+displayValue(data.totalActive);
 
-if(data.rateLimited){    
-  msg(status,'وصل EGX MCP إلى حد الطلبات. أوقفنا المزامنة بأمان؛ حاول بعد وقت إعادة الضبط الموضح في النتيجة.','err');    
-}else if(data.failed>0){    
-  msg(status,'توجد أسهم فشل تحديثها. راجع تفاصيل الدفعة قبل إعادة المحاولة.','err');    
-}else if(hasMore){    
-  msg(status,'انتهت الدفعة. اضغط «مزامنة الدفعة التالية» للمتابعة دون تكرار الأسهم السابقة.','ok');    
-}else{    
-  msg(status,'تمت مراجعة جميع الأسهم النشطة في هذه الدورة.','ok');    
+if(Array.isArray(data.outcomes)){
+  const details=data.outcomes.map(item=>
+    item.symbol+': '+item.status+
+    ' ('+displayValue(item.bars)+')'+
+    (item.error?' - '+item.error:'')
+  ).join(' | ');
+  progress.textContent+=' — '+details;
+}
+
+if(Array.isArray(data.dailySummaryOutcomes) && data.dailySummaryOutcomes.length){
+  const indexDetails=data.dailySummaryOutcomes.map(item=>
+    item.index+': '+item.status+
+    ' ('+displayValue(item.rows)+' سجل)'+
+    (item.error?' - '+item.error:'')
+  ).join(' | ');
+  progress.textContent+=' — نتائج المؤشرات: '+indexDetails;
+}
+
+const hasMore=egxSyncOffset < Number(data.totalActive||0) && Number(data.requested||0)>0;
+nextBtn.disabled=!hasMore || retryableFailureCount>0 || Boolean(data.rateLimited);
+
+if(data.rateLimited){
+  msg(status,'وصل EGX MCP إلى حد الطلبات. أوقفنا المزامنة بأمان؛ حاول بعد وقت إعادة الضبط الموضح في النتيجة.','err');
+}else if(retryableFailureCount>0){
+  msg(status,'توجد أخطاء مؤقتة لم يتم تجاوزها؛ راجع تفاصيل الدفعة قبل إعادة المحاولة.','err');
+}else if(hasMore && permanentNotFoundCount>0){
+  msg(status,'تم تجاوز الرموز غير الموجودة لدى المصدر. اضغط «مزامنة الدفعة التالية» لمتابعة بقية الأسهم.','ok');
+}else if(hasMore){
+  msg(status,'انتهت الدفعة. اضغط «مزامنة الدفعة التالية» للمتابعة دون تكرار الأسهم السابقة.','ok');
+}else{
+  msg(status,'تمت مراجعة جميع الأسهم النشطة في هذه الدورة.','ok');
 }
 
 }catch(err){
