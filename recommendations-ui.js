@@ -165,21 +165,15 @@
   }
 
   async function adjustLevels(data) {
-    // استعادة نظام المستويات الثابت السابق: الأهداف محسوبة من سعر الدخول المعروض.
+    // المستويات تأتي مباشرة من محرك الاستراتيجية؛ لا نعيد فرض أهداف ثابتة أو وقف 8%.
     const picks = Array.isArray(data.recommendations) ? data.recommendations : [];
     picks.forEach(stock => {
-      const entry = Number(stock.entry_high);
-      if (!Number.isFinite(entry) || entry <= 0) return;
+      stock.levels_adjusted = false;
       stock.engine_levels = {
         target1: stock.target1,
         target2: stock.target2,
         stop_loss: stock.stop_loss
       };
-      stock.target1 = Number((entry * 1.10).toFixed(3));
-      stock.target2 = Number((entry * 1.15).toFixed(3));
-      stock.stop_loss = Number((entry * 0.92).toFixed(3));
-      stock.levels_adjusted = true;
-      stock.levels_sigma = null;
     });
   }
 
