@@ -79,10 +79,9 @@
     const entry = Number(stock.entry_high);
     const stop = Number(stock.stop_loss);
     const r1 = ratio(entry, Number(stock.target1), stop);
-    const r2 = ratio(entry, Number(stock.target2), stop);
     return {
       one: r1 == null ? 'غير قابل للحساب' : '1 : ' + num(r1, 2),
-      two: r2 == null ? 'غير قابل للحساب' : '1 : ' + num(r2, 2)
+      two: 'مطاردة متحركة'
     };
   }
 
@@ -210,8 +209,8 @@
 
     if (type === 'pick') {
       html += '<div class="rc-row"><span class="rc-l">شراء بعد</span><strong>' + esc(num(entry, 3)) + '</strong><em></em></div>' +
-        row('المستهدف الأول', num(stock.target1, 3), chg(stock.target1, entry), 'up') +
-        row('المستهدف الثاني', num(stock.target2, 3), chg(stock.target2, entry), 'up') +
+        row('الهدف الأول (2R) - بيع نصف الكمية', num(stock.target1, 3), chg(stock.target1, entry), 'up') +
+        '<div class="rc-row"><span class="rc-l">النصف المتبقي</span><strong>مطاردة 1.5 ATR</strong><em>أو إغلاق أسفل متوسط 20</em></div>' +
         row('وقف خسارة', num(stock.stop_loss, 3), chg(stock.stop_loss, entry), 'dn');
     } else {
       html += '<div class="rc-row"><span class="rc-l">آخر إغلاق</span><strong>' + esc(num(entry, 3)) + '</strong><em></em></div>';
@@ -222,12 +221,16 @@
         (stock.levels_sigma == null ? ' (بيانات التذبذب غير متاحة، استُخدم تذبذب افتراضي ' + num(LEVEL_CFG.fallbackSigma * 100, 1) + '% يوميًا)' : ' (تذبذب يومي ' + num(stock.levels_sigma * 100, 2) + '%)') +
         '. مستويات المحرك الأصلية: هدف 1 ' + esc(num(stock.engine_levels && stock.engine_levels.target1, 3)) + ' ، هدف 2 ' + esc(num(stock.engine_levels && stock.engine_levels.target2, 3)) + ' ، وقف ' + esc(num(stock.engine_levels && stock.engine_levels.stop_loss, 3)) + '.</p>' : '') +
       (type === 'pick' ? '<p class="rc-muted">منطقة الدخول: ' + esc(num(stock.entry_low, 3)) + ' – ' + esc(num(stock.entry_high, 3)) +
-        ' · العائد/المخاطرة: هدف 1 ' + esc(rr.one) + ' ، هدف 2 ' + esc(rr.two) + '</p>' : '') +
+        ' · العائد/المخاطرة: ' + esc(rr.one) + ' · مخاطرة رأس المال: 1% للصفقة · حد أقصى 5 مراكز.</p>' : '') +
       '<p class="rc-muted">RSI ' + esc(num(stock.rsi14 ?? stock.rsi, 1)) +
       ' · حجم/متوسط 20: ' + esc(stock.volume_ratio == null ? 'غير متاح' : num(stock.volume_ratio, 2) + ' مرة') +
       ' · الدرجة الفنية ' + esc(stock.technical_score == null ? 'غير متاح' : num(stock.technical_score, 1) + '/100') +
       ' · السيولة ' + esc(stock.liquidity_score == null ? 'غير متاح' : num(stock.liquidity_score, 1) + '/15') +
       ' · الأخبار ' + esc(stock.news_score == null ? 'غير متاح' : num(stock.news_score, 1) + '/±10') + '</p>' +
+      '<p class="rc-muted">نوع الإعداد: ' + esc(stock.setup || 'غير محدد') +
+      ' · ATR14: ' + esc(num(stock.atr14, 3)) +
+      ' · البعد عن قمة 52 أسبوع: ' + esc(pct(stock.close_to_year_high_pct)) +
+      ' · عائد/مخاطرة: ' + esc(stock.reward_risk == null ? 'غير متاح' : num(stock.reward_risk, 2)) + '</p>' +
       '<h4>أسباب الترشيح</h4>' + reasonsList(stock) +
       '<h4>المخاطر</h4>' + riskNotes(stock) +
       '<p class="rc-muted">الدعم ' + esc(num(stock.support, 3)) + ' · المقاومة ' + esc(num(stock.resistance, 3)) +
@@ -517,12 +520,18 @@
       '<button type="button" id="rcPdfDl" class="rc-pdf-btn">⬇️ تنزيل PDF</button>' +
       '<button type="button" id="rcPdfButton" class="rc-pdf-btn" style="background:#51657a">طباعة التقرير الكامل</button></div>';
 
-    html += '<h3 class="rc-section-title">أفكار للجلسة القادمة (' + picks.length + ')</h3>';
+    html += '<div class="rc-summary"><strong>إدارة الصفقة:</strong> مخاطرة 1% من رأس المال لكل صفقة · بحد أقصى 5 صفقات مفتوحة · الهدف الأول 2R مع بيع نصف الكمية · النصف المتبقي بوقف متحرك 1.5 ATR أو إغلاق أسفل متوسط 20.</div>';
+    if (data.backtest) {
+      html += '<div class="rc-summary"><strong>الاختبار التاريخي:</strong> لا تُعتمد نسبة نجاح أو معامل ربح قبل اكتمال 100 صفقة على الأقل. ' +
+        'الحالة: ' + esc(data.backtest.status || 'غير متاح') + '</div>';
+    }
+    html += '<h3 class="rc-section-title">أفكار دخول للجلسة القادمة (' + picks.length + ')</h3>';
     html += '<div id="rcPicks" class="rc-grid">' + (picks.length ? picks.map((x, i) => card(x, i, 'pick')).join('') :
       '<div class="rc-empty">لا توجد أسهم استوفت شروط الترشيح في آخر جلسة. لن نملأ القائمة بأسهم غير مطابقة.</div>') + '</div>';
 
-    html += '<details class="rc-watch"><summary>قائمة المتابعة غير المرشحة (' + watch.length + ')</summary>' +
-      '<p class="rc-muted">هذه الأسهم لم تستوفِ شروط الترشيح الحالية، ولا تُعرض كتوصيات شراء.</p>' +
+    html += '<details class="rc-watch" open><summary>' +
+      (data.market_regime?.label === 'ضعيف' ? 'أقوى 5 أسهم بفلتر نسبي - مراقبة فقط (' : 'قائمة المتابعة غير المرشحة (') + watch.length + ')</summary>' +
+      '<p class="rc-muted">' + (data.market_regime?.label === 'ضعيف' ? 'السوق ضعيف: هذه قائمة مراقبة نسبية فقط، ولا توجد أي إشارة دخول أو شراء.' : 'هذه الأسهم لم تستوفِ شروط الدخول؛ لا تُعرض كتوصيات شراء.') + '</p>' +
       (watch.length ? '<div class="rc-grid">' + watch.map((x, i) => card(x, i, 'watch')).join('') + '</div>' : '<p>لا توجد أسهم في قائمة المتابعة.</p>') +
       '</details>';
 
