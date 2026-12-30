@@ -542,7 +542,6 @@ Deno.serve(async (req: Request) => {
 
     // قائمة الترشيح منفصلة عن قائمة المتابعة؛ لا نملأها بأسهم غير مستوفية.
     const picks = results.filter((x) => x.eligible).slice(0, 5);
-    const watchlist = results.filter((x) => !x.eligible).slice(0, 5);
 
     return json({
       mode: requested ? "single" : "market",
@@ -569,7 +568,6 @@ Deno.serve(async (req: Request) => {
       analyzed_total: results.length + excluded.length,
       excluded_total: excluded.length,
       recommended_count: picks.length,
-      watchlist_count: watchlist.length,
       market_regime: {
         label: marketRegime,
         breadth20: round(breadth20 * 100, 1),
@@ -581,7 +579,6 @@ Deno.serve(async (req: Request) => {
       data_quality_details: excluded,
       methodology: "الترشيحات الفنية للجلسة القادمة: حجم آخر جلسة أكبر من 1.5 مرة متوسط 20 جلسة، ومتوسط قيمة تداول مليون جنيه على الأقل للأسهم الأقل من 5 جنيهات، والإغلاق عند 95% على الأقل من أعلى اليوم وفوق متوسط 50 جلسة، ودرجة فنية 55 على الأقل، مع استبعاد الخبر السلبي الجوهري الشديد. تُخصم 12 نقطة في السوق الضعيف و5 في المختلط بدل إخفاء حالة السوق خلف قرار ثنائي. الأخبار المرتبطة تُعرض كعامل مساعد وليست تحققًا آليًا من صحة الخبر. الدرجة ليست احتمال نجاح إحصائي.",
       recommendations: picks,
-      watchlist,
     });
   } catch (e) {
     console.error("local-market-analysis error", e);
