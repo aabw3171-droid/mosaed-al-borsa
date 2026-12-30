@@ -676,10 +676,6 @@
         quality.stale++;
         return;
       }
-      if (lastDate !== latest) {
-        quality.stale++;
-        return;
-      }
       quality.currentPriceCount++;
       if (a.length < CFG.minSessions) {
         quality.insufficient++;
