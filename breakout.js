@@ -7,7 +7,7 @@
   /* ===== الإعدادات: عدّل الأرقام من هنا فقط ===== */
   var CFG = {
     historySessions: 130 /* عدد الجلسات المحمّلة لكل سهم */,
-    minSessions: 55 /* أقل عدد جلسات للسهم (يلزم متوسط 50) */,
+    minSessions: 50 /* أقل عدد جلسات مكتملة للسهم؛ شرط إلزامي للترشيح */,
     minTurnover: 500000 /* أقل وسيط لقيمة التداول اليومية (جنيه) */,
     minScore: 60 /* أقل تقييم قوة من 100 */,
     maxRsi: 75 /* لا شراء فوق هذا RSI (تشبع) */,
@@ -651,6 +651,7 @@
       latest: latest,
       enoughSessions: 0,
       onLatest: 0,
+      limitedHistory: 0,
     };
     var quality = {
       active: (stocks || []).length,
@@ -658,6 +659,9 @@
       stale: 0,
       noData: 0,
       insufficient: 0,
+      currentPriceCount: 0,
+      currentCoverage: 0,
+      historyCoverage: 0,
       coverage: 0,
       latest: latest,
     };
@@ -672,13 +676,20 @@
         quality.stale++;
         return;
       }
+      if (lastDate !== latest) {
+        quality.stale++;
+        return;
+      }
+      quality.currentPriceCount++;
       if (a.length < CFG.minSessions) {
         quality.insufficient++;
         return;
       }
       quality.eligible++;
     });
-    quality.coverage = quality.active ? quality.eligible / quality.active * 100 : 0;
+    quality.currentCoverage = quality.active ? quality.currentPriceCount / quality.active * 100 : 0;
+    quality.historyCoverage = quality.active ? quality.eligible / quality.active * 100 : 0;
+    quality.coverage = quality.historyCoverage;
 
     var funnel = {
       analyzed: 0,
@@ -693,11 +704,26 @@
     var normal = [],
       fast = [],
       candidates = [],
+      limitedHistory = [],
       sets = [];
 
     var all = [];
     syms.forEach(function (sym) {
       var a = bySym[sym];
+      if (a.length && String(a[a.length - 1].trade_date) === latest && a.length < CFG.minSessions) {
+        var last = a[a.length - 1];
+        var previous = a.length > 1 ? Number(a[a.length - 2].close) : null;
+        var close = Number(last.close);
+        limitedHistory.push({
+          symbol: sym,
+          name: names[sym] || sym,
+          sessions: a.length,
+          last_date: String(last.trade_date),
+          close: close,
+          change: previous > 0 ? (close / previous - 1) * 100 : null
+        });
+        diag.limitedHistory++;
+      }
       if (a.length < CFG.minSessions) return;
       diag.enoughSessions++;
       var S = prep(a);
@@ -786,6 +812,9 @@
     } catch (err) {
       bt = null;
     }
+    limitedHistory.sort(function (a, b) {
+      return a.symbol.localeCompare(b.symbol);
+    });
     return {
       latest: latest,
       diag: diag,
@@ -795,6 +824,7 @@
       normal: normal.slice(0, CFG.maxNormal),
       fast: fast.slice(0, CFG.maxFast),
       leaders: candidates.slice(0, 3),
+      limitedHistory: limitedHistory,
       backtest: bt,
     };
   }
@@ -1132,13 +1162,32 @@
     qualityBox.innerHTML =
       "<b>جلسة التحليل وجودة البيانات</b><br>" +
       "تاريخ الجلسة: " + esc(res.latest || "غير متاح") +
-      " · تغطية الأسهم النشطة: " + esc(num(res.quality.coverage, 1)) + "%" +
+      " · سعر موجود في آخر جلسة: " + esc(num(res.quality.currentCoverage, 1)) + "%" +
+      " (" + esc(res.quality.currentPriceCount) + " من " + esc(res.quality.active) + ")" +
+      " · تاريخ مكتمل 50 جلسة: " + esc(num(res.quality.historyCoverage, 1)) + "%" +
       " (" + esc(res.quality.eligible) + " من " + esc(res.quality.active) + ")" +
-      "<br>مستبعدة: بيانات قديمة " + esc(res.quality.stale) +
+      "<br>بيانات قديمة " + esc(res.quality.stale) +
       " · بلا أسعار " + esc(res.quality.noData) +
-      " · تاريخ غير كافٍ " + esc(res.quality.insufficient) +
-      "<br><span>يتم تحليل الأسهم التي لديها بيانات مكتملة حتى تاريخ الجلسة المعروض فقط. انخفاض التغطية لا يخفي النتائج، لكنه يظهر بوضوح هنا.</span>";
+      " · تاريخ أقل من 50 جلسة " + esc(res.quality.insufficient) +
+      "<br><span>كل سهم له سعر في آخر جلسة يدخل الفحص الأولي. الأسهم الأقل من 50 جلسة لا تدخل حساب المؤشرات الكاملة ولا الترشيحات.</span>";
     picksEl.parentNode.insertBefore(qualityBox, picksEl);
+    var limitedBox = document.getElementById("boLimitedHistory");
+    if (limitedBox && limitedBox.parentNode) limitedBox.parentNode.removeChild(limitedBox);
+    if (res.limitedHistory && res.limitedHistory.length) {
+      limitedBox = document.createElement("details");
+      limitedBox.id = "boLimitedHistory";
+      limitedBox.className = "rc-muted";
+      limitedBox.style.cssText = "margin:8px 0;padding:10px 12px;border:1px solid #e4d8bd;border-radius:10px;background:#fffaf0;line-height:1.8";
+      limitedBox.innerHTML =
+        '<summary style="cursor:pointer;font-weight:bold">أسهم تم فحص بياناتها مبدئيًا لعدم اكتمال 50 جلسة (' + res.limitedHistory.length + ')</summary>' +
+        '<p>هذه الأسهم ظهرت في الفحص الأولي، لكن لا يمكن حساب متوسط 50 أو اعتمادها للترشيح قبل استكمال 50 جلسة.</p>' +
+        '<div style="overflow-x:auto"><table><thead><tr><th>السهم</th><th>عدد الجلسات</th><th>آخر تاريخ</th><th>الإغلاق</th></tr></thead><tbody>' +
+        res.limitedHistory.map(function (x) {
+          return '<tr><td>' + esc(x.name) + ' (' + esc(x.symbol) + ')</td><td>' + esc(x.sessions) + '</td><td>' + esc(x.last_date) + '</td><td>' + esc(num(x.close, 3)) + '</td></tr>';
+        }).join("") +
+        '</tbody></table></div>';
+      picksEl.parentNode.insertBefore(limitedBox, picksEl);
+    }
     var leaders = res.leaders || [];
 
     var oldLeaders = document.getElementById("boLeaders");
