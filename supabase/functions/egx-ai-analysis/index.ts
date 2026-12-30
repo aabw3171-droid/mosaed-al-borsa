@@ -330,6 +330,8 @@ Deno.serve(async (req: Request) => {
         const resistance = Math.max(...highs.slice(-20, -1));
         const yearHigh = Math.max(...highs.slice(-252));
         const change = prev ? ((close - prev) / prev) * 100 : 0;
+        const relativeStrength60 = n > 60 && closes[n - 61] > 0
+          ? close / closes[n - 61] - 1 : null;
         const closeToYearHighPct = yearHigh > 0 ? ((yearHigh - close) / yearHigh) * 100 : null;
         const lowPriceLiquidityPass = close >= 5 || (avgTurnover !== null && avgTurnover >= 1000000);
         const trendPass = ma20 !== null && ma50 !== null && ma20Prev5 !== null &&
@@ -387,6 +389,7 @@ Deno.serve(async (req: Request) => {
           lastPrice: round(close, 3),
           change_percent: round(change),
           changePct: round(change),
+          relative_strength_60: round(relativeStrength60 === null ? null : relativeStrength60 * 100, 2),
           rsi14: round(r),
           rsi: round(r),
           ma20: round(ma20, 3),
@@ -1084,23 +1087,27 @@ Deno.serve(async (req: Request) => {
       x.score = round(Math.max(0, Number(x.score || 0) - regimePenalty), 1);
       if (regimePenalty > 0) x.reasons.push("خصم 5 نقاط بسبب حالة السوق المختلط.");
     }
-    const strongMarket = marketRegime === "إيجابي" && breadth50 > 0.50;
     if (marketRegime === "ضعيف") {
       for (const x of results) {
         x.eligible = false;
         x.recommendation = "مراقبة فقط - السوق ضعيف";
         x.reasons.push("السوق ضعيف: لا توجد إشارات دخول مسموحة.");
       }
-    } else if (!strongMarket) {
+    } else {
       for (const x of results) {
-        x.eligible = false;
-        x.recommendation = "متابعة دون دخول - اتساع السوق لا يتجاوز 50%.";
+        if (x.breakout_pass && breadth50 <= 0.50) {
+          x.eligible = false;
+          x.recommendation = "مراقبة - الاختراق يتطلب اتساعًا أعلى من 50%.";
+          x.reasons.push("الاختراق مرفوض حتى يتجاوز اتساع السوق 50%.");
+        }
       }
     }
     results.sort((a, b) => b.score - a.score);
     const picks = results.filter((x) => x.eligible).slice(0, 5);
     const watchlist = marketRegime === "ضعيف"
-      ? results.filter((x) => x.trend_pass && x.low_price_liquidity_pass).slice(0, 5)
+      ? results.filter((x) => x.trend_pass && x.low_price_liquidity_pass)
+          .sort((a, b) => Number(b.relative_strength_60 || -999) - Number(a.relative_strength_60 || -999))
+          .slice(0, 5)
       : results.filter((x) => !x.eligible).slice(0, 5);
     for (const x of watchlist) x.monitor_only = marketRegime === "ضعيف";
 
