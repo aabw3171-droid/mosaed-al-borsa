@@ -274,19 +274,9 @@ Deno.serve(async (req: Request) => {
           };
         }
 
-        // 20 جلسة تكفي لحساب متوسط 20 و RSI؛ متوسط 50 يظل غير متاح
-        // تلقائيًا، وبالتالي لا يجتاز السهم شرط الاتجاه الذي يعتمد على MA50.
-        if (ordered.length < 20) {
-          return {
-            kind: "short",
-            symbol: stock.symbol,
-            name: stock.name,
-            last_date: lastDate,
-            sessions_count: ordered.length,
-            has_session_price: true,
-          };
-        }
-
+        // حلّل كل سهم لديه سعر صالح حتى لو كان تاريخه أقصر من 20 أو 50 جلسة.
+        // المؤشرات التي لا تتوفر بيانات كافية لحسابها تبقى null ولا تُقدّر تخمينًا.
+        const insufficientHistory = ordered.length < 50;
         const closes = ordered.map((r: any) => Number(r.close));
         const highs = ordered.map((r: any) => Number(r.high ?? r.close));
         const lows = ordered.map((r: any) => Number(r.low ?? r.close));
@@ -333,9 +323,10 @@ Deno.serve(async (req: Request) => {
           ? 4
           : 0;
 
-        const support = Math.min(...lows.slice(-20));
-        const resistance = Math.max(...highs.slice(-20, -1));
-        const change = prev ? ((close - prev) / prev) * 100 : 0;
+        const support = lows.length ? Math.min(...lows.slice(-20)) : null;
+        const priorHighs = highs.slice(-20, -1);
+        const resistance = priorHighs.length ? Math.max(...priorHighs) : null;
+        const change = prev ? ((close - prev) / prev) * 100 : null;
         const closeToHighRatio = Number(last.high) > 0 ? close / Number(last.high) : null;
         const nextSessionVolumePass = volRatio !== null && volRatio > 1.5;
         const nextSessionClosePass = closeToHighRatio !== null && closeToHighRatio >= 0.95;
@@ -343,7 +334,7 @@ Deno.serve(async (req: Request) => {
         const nextSessionPass = nextSessionVolumePass &&
           nextSessionClosePass &&
           nextSessionTrendPass;
-        const breakout = close > resistance && volRatio !== null && volRatio >= 1.2;
+        const breakout = resistance !== null && close > resistance && volRatio !== null && volRatio >= 1.2;
 
         let score = 0;
         if (ma20 !== null && close > ma20) score += 20;
@@ -352,13 +343,16 @@ Deno.serve(async (req: Request) => {
         if (r !== null && r >= 50 && r <= 68) score += 15;
         if (volRatio !== null && volRatio >= 1.2) score += 15;
         if (breakout) score += 20;
-        if (change > 5) score -= 15;
+        if (change !== null && change > 5) score -= 15;
         if (r !== null && r > 72) score -= 15;
 
-        const entryLow = close * 0.99, entryHigh = close * 1.01;
-        const stop = Math.min(support, close * 0.97);
-        const risk = Math.max(close - stop, close * 0.01);
-        const target1 = close + risk * 1.5, target2 = close + risk * 2.5;
+        const levelsAvailable = ordered.length >= 20 && support !== null;
+        const entryLow = levelsAvailable ? close * 0.99 : null;
+        const entryHigh = levelsAvailable ? close * 1.01 : null;
+        const stop = levelsAvailable ? Math.min(support, close * 0.97) : null;
+        const risk = stop !== null ? Math.max(close - stop, close * 0.01) : null;
+        const target1 = risk !== null ? close + risk * 1.5 : null;
+        const target2 = risk !== null ? close + risk * 2.5 : null;
         const technicalScore = score;
         const finalScore = Math.max(
           0,
@@ -373,11 +367,16 @@ Deno.serve(async (req: Request) => {
         const eligible = nextSessionPass &&
           lowPriceLiquidityPass &&
           technicalScore >= 55 &&
-          change <= 5 &&
+          change !== null && change <= 5 &&
           (r === null || r <= 72) &&
           !severeNegativeNews;
 
         const reasons: string[] = [];
+        if (ordered.length < 20) {
+          reasons.push("تاريخ الأسعار قصير (" + ordered.length + " جلسة)؛ تم تحليل السعر والتغير المتاحين، والمؤشرات ومستويات الدعم والمقاومة والأهداف غير المكتملة لم تُخمّن.");
+        } else if (ordered.length < 50) {
+          reasons.push("تاريخ الأسعار أقل من 50 جلسة (" + ordered.length + " جلسة)؛ تم التحليل بالمؤشرات المتاحة، ومتوسط 50 غير متاح.");
+        }
         if (!hasSessionPrice) {
           reasons.push("آخر تداول مسجل بتاريخ " + lastDate + "؛ السعر مقبول للتحليل ضمن مهلة 5 أيام، لكنه ليس سعر جلسة السوق المرجعية.");
         }
@@ -419,6 +418,7 @@ Deno.serve(async (req: Request) => {
 
         return {
           kind: "ok",
+          insufficient_history: insufficientHistory,
           has_session_price: hasSessionPrice,
           last_date: lastDate,
           symbol: stock.symbol,
