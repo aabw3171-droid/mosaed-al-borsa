@@ -461,7 +461,6 @@
     if (!root) return;
 
     const picks = Array.isArray(data.recommendations) ? data.recommendations : [];
-    const watch = Array.isArray(data.watchlist) ? data.watchlist : [];
     const quality = data.data_quality || {};
     // العدد المعروض يجب أن يطابق الأسهم الموجودة فعليًا في قائمة الترشيحات.
     const actualRecommendedCount = picks.length;
@@ -527,10 +526,7 @@
     html += '<div id="rcPicks" class="rc-grid">' + (picks.length ? picks.map((x, i) => card(x, i, 'pick')).join('') :
       '<div class="rc-empty">لا توجد أسهم استوفت شروط الترشيح في آخر جلسة. لن نملأ القائمة بأسهم غير مطابقة.</div>') + '</div>';
 
-    html += '<details class="rc-watch"><summary>قائمة المتابعة غير المرشحة (' + watch.length + ')</summary>' +
-      '<p class="rc-muted">هذه الأسهم لم تستوفِ شروط الترشيح الحالية، ولا تُعرض كتوصيات شراء.</p>' +
-      (watch.length ? '<div class="rc-grid">' + watch.map((x, i) => card(x, i, 'watch')).join('') + '</div>' : '<p>لا توجد أسهم في قائمة المتابعة.</p>') +
-      '</details>';
+
 
     html += '<details class="rc-excluded"><summary>الأسهم المستبعدة بسبب جودة البيانات (' + excluded.length + ')</summary>' +
       (excluded.length ? '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>السهم</th><th>سبب الاستبعاد</th><th>آخر تاريخ</th><th>عدد الجلسات</th></tr></thead><tbody>' +
